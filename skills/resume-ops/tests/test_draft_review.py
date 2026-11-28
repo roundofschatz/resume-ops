@@ -381,6 +381,8 @@ class HeadCount(unittest.TestCase):
 
     def test_the_whole_group_and_role_words_pass(self):
         for line in ("Onboarded all 130 employees in 12 offices to the new process.",
+                     "Moved the whole firm, 130 employees in 12 offices, onto a new process.",
+                     "Trained the entire company of 85 employees on the new tools.",
                      "Trained 40 shift leads across three shifts.",
                      "Precepted 11 new graduates who now work charge shifts.",
                      "Taught 5 sections of Algebra II to 140 students."):

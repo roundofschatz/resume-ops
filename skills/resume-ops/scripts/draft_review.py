@@ -1343,7 +1343,7 @@ PERCENT_END = re.compile(r"\d+(?:\.\d+)?%[^.]*\.?\s*$")
 # A number of people named only as people: "trained 10 people", "8 users". A
 # role word ("40 shift leads", "11 new graduates") says who they were and is
 # left alone, and so is a count that already says it was the whole group ("all
-# 130 employees"). The check is a REVIEW flag that never fails and never raises
+# 130 employees", "the whole firm, 130 employees"). The check is a REVIEW flag that never fails and never raises
 # a number: the evidence decides whether a larger true unit exists
 # (references/writing.md, The largest true size). The skill's judgment.
 HEADCOUNT = re.compile(
@@ -1354,7 +1354,8 @@ HEADCOUNT = re.compile(
 HEADCOUNT_FIX = ("A head count. If the evidence names the group they made up (the team, the "
                  "department, the firm) or gives the share, that may be the truer size. Change it "
                  "only to a unit the evidence states (references/writing.md, The largest true size).")
-WHOLE_GROUP = re.compile(r"\b(?:all|every|each of the|all of (?:the|its|their))\s+$", re.I)
+WHOLE_GROUP = re.compile(r"(?:\b(?:all|every|each of the|all of (?:the|its|their))\s+"
+                         r"|\b(?:whole|entire)\s+[\w-]+(?:\s+[\w-]+)?,?\s+)$", re.I)
 
 
 def head_counts(text):
