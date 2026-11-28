@@ -1351,9 +1351,11 @@ HEADCOUNT = re.compile(
     r"eleven|twelve|dozen))\+?\s+(?:(?i:new|more|other|full-time|part-time|internal)\s+)?"
     r"(?P<noun>(?i:people|persons|individuals|users|employees|staff\s+members|staffers|staff|"
     r"team\s+members|colleagues|co-?workers|workers))\b")
-HEADCOUNT_FIX = ("A head count. If the evidence names the group they made up (the team, the "
-                 "department, the firm) or gives the share, that may be the truer size. Change it "
-                 "only to a unit the evidence states (references/writing.md, The largest true size).")
+HEADCOUNT_FIX = ("A head count. When the evidence names the group these people were (the team, the "
+                 "department, the firm) or who the work served, write the group: that is the "
+                 "larger true size. Keep the number only where it makes the claim bigger, and "
+                 "never raise past what the evidence states (references/writing.md, The largest "
+                 "true size). List it on the brief's SIZE line either way.")
 WHOLE_GROUP = re.compile(r"(?:\b(?:all|every|each of the|all of (?:the|its|their))\s+"
                          r"|\b(?:whole|entire)\s+[\w-]+(?:\s+[\w-]+)?,?\s+)$", re.I)
 

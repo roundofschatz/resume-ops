@@ -102,7 +102,9 @@ TIER1_HEAD = re.compile(r"""^(?:
         (?:\s+(?:and|&)\s+qualifications?)?
   | required\s+(?:skills|experience|knowledge|qualifications)
         (?:\s*(?:,|and|&)\s*(?:skills|experience|knowledge|abilities|qualifications|education))*
-  | what\s+you(?:'ll|\s+will)?\s+(?:bring|need|have)(?:\s+to\s+(?:the\s+(?:table|role)|succeed))?
+  | what\s+(?:you(?:'ll|\s+will)?|will\s+you)\s+(?:bring|need|have)
+        (?:\s+to\s+(?:the\s+(?:table|role)|succeed|be\s+successful))?\??
+  | (?:qualifications?|skills|experience)\s+(?:you\s+)?must\s+have
   | what\s+we(?:'re|\s+are)\s+looking\s+for(?:\s+in\s+you)?
   | who\s+you\s+are | about\s+you | you\s+(?:have|bring|are)
   | must[- ]haves? | must\s+have\s+(?:skills|qualifications)
@@ -119,6 +121,16 @@ TIER2_HEAD = re.compile(r"""^(?:
   | (?:it'?s\s+)?a\s+plus(?:\s+if(?:\s+you(?:\s+have)?)?)?
   | pluses | extra\s+credit | even\s+better\s+if(?:\s+you(?:\s+have)?)?
   | what\s+would\s+make\s+you\s+stand\s+out
+  | (?:qualifications?|skills|experience)\s+(?:we\s+)?prefer(?:red)?
+  | helpful\s+(?:experience|skills|qualifications|background)
+)$""", re.X)
+# A soft profile heading ("Who you are") reads as preferred when the same
+# posting also has a hard requirements list ("Minimum requirements"): the hard
+# list is what a grader checks, and the profile says what the team hopes for.
+SOFT_HEAD = re.compile(r"""^(?:
+    who\s+you\s+are | about\s+you | you\s+(?:have|bring|are)
+  | what\s+we(?:'re|\s+are)\s+looking\s+for(?:\s+in\s+you)?
+  | what\s+you(?:'ll|\s+will)?\s+bring(?:\s+to\s+the\s+(?:table|role))?
 )$""", re.X)
 TIER3_HEAD = re.compile(r"""^(?:
     (?:(?:key|role|main|primary|job|core|your|essential)\s+)?(?:responsibilities|duties)
@@ -224,6 +236,7 @@ def posting_lines(text):
     """
     tier, out, after_blank = 3, [], True
     title = posting_title(text)
+    has_hard = _has_hard_requirements(text)
     for raw in apos(text).splitlines():
         line = raw.strip()
         if not line:
@@ -239,6 +252,8 @@ def posting_lines(text):
         t, rest = heading_tier(line, after_blank=was_blank)
         if t == "sub":
             continue
+        if t == 1 and not rest and has_hard and SOFT_HEAD.match(clean_heading(line)):
+            t = 2
         if t is not None:
             tier = t
             if not rest:
@@ -247,6 +262,21 @@ def posting_lines(text):
         is_bullet = bool(BULLET.match(line))
         out.append((BULLET.sub("", line).strip(), tier, is_bullet))
     return out
+
+
+def _has_hard_requirements(text):
+    """True when the posting has a required heading that isn't a soft profile."""
+    after_blank = True
+    for raw in apos(text).splitlines():
+        line = raw.strip()
+        if not line:
+            after_blank = True
+            continue
+        t, rest = heading_tier(line, after_blank=after_blank)
+        after_blank = False
+        if t == 1 and not rest and not SOFT_HEAD.match(clean_heading(line)):
+            return True
+    return False
 
 
 def posting_title(text):
@@ -394,6 +424,20 @@ TOKEN = re.compile(r"[A-Za-z0-9]{1,2}/[A-Za-z0-9]{1,2}(?![A-Za-z0-9])"
                    r"|[A-Za-z0-9][A-Za-z0-9+#.'&-]*[A-Za-z0-9+#]|[A-Za-z0-9]")
 NUMERIC = re.compile(r"^(?:[\d.,+%$/-]+|\d+(?:st|nd|rd|th|s|k|m|x|yrs?)?\+?)$")
 
+# Two-character terms that name a field or a function. A word this short is
+# kept only when the posting writes it in capitals ("AI", "UX", "IT"), and on
+# the resume it counts only where the resume writes it in capitals too, so the
+# pronoun "it" never counts as IT. Before 2.8.0 every word under three letters
+# was dropped, and "AI", the most common term in AI postings, never counted.
+SHORT_TERMS = {"ai", "ml", "ux", "ui", "bi", "it", "hr", "qa", "pr", "ar", "vr", "xr", "3d",
+               "pm", "os", "ci", "cd", "rn", "ip", "er", "or"}
+SHORT_CAPS = re.compile(r"(?<![A-Za-z0-9])([A-Z][A-Z0-9]|[0-9][A-Z])(?![A-Za-z0-9])")
+
+
+def short_terms(text):
+    """The two-character terms this text writes in capitals: {"ai", "ux"}."""
+    return {m.group(1).lower() for m in SHORT_CAPS.finditer(apos(text))} & SHORT_TERMS
+
 
 def tokens(text):
     """[(token, start, end)]: lowercase, possessive gone, "&" read as "and"."""
@@ -516,6 +560,10 @@ def title_terms(posting, names=None):
 
 def _scan(posting, names):
     scores, tiers, seen, occ = Counter(), {}, defaultdict(set), Counter()
+    short = short_terms(posting)
+
+    def word_ok(w):
+        return w in short or (not noise(w) and len(w) > 2 and not breaker(w))
 
     def note(term, add, tier, seg_id):
         scores[term] += add
@@ -525,12 +573,12 @@ def _scan(posting, names):
 
     for seg_id, (toks, tier) in enumerate(segments(posting, names)):
         for i, t in enumerate(toks):
-            if not noise(t) and t not in LEAD_VERBS and len(t) > 2 and not breaker(t):
+            if t not in LEAD_VERBS and word_ok(t):
                 note(t, 1, tier, seg_id)
         for n in (2, 3):
             for i in range(len(toks) - n + 1):
                 parts = toks[i:i + n]
-                if any(noise(p) or len(p) < 3 or breaker(p) for p in parts):
+                if not all(word_ok(p) for p in parts):
                     continue
                 if parts[0] in LEAD_VERBS or parts[0] in VERB_WORDS:
                     continue
@@ -683,12 +731,25 @@ def _in_longer_name(line, i, n):
     return left or right
 
 
+def _short_in_caps(line, i, words):
+    """A two-character term word counts only where the resume writes it in
+    capitals: "AI", "IT", never the pronoun "it"."""
+    for k, w in enumerate(words):
+        if w in SHORT_TERMS:
+            s, e = line["toks"][i + k][1], line["toks"][i + k][2]
+            raw = line["text"][s:e]
+            if not raw.isupper():
+                return False
+    return True
+
+
 def _count(words, line, key, proper):
     n = len(words)
     hits = 0
     seq = line[key]
     for i in range(len(seq) - n + 1):
-        if seq[i:i + n] == words and (proper or not _in_longer_name(line, i, n)):
+        if seq[i:i + n] == words and (proper or not _in_longer_name(line, i, n)) \
+                and _short_in_caps(line, i, words):
             hits += 1
     return hits
 

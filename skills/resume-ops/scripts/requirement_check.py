@@ -111,12 +111,43 @@ def split_preferred(text):
     return out
 
 
+# Lines inside a qualifications list that aren't qualifications. Steps and
+# questions the application form asks go to their own list, because the resume
+# can't prove them and they still decide the application (references/tailoring.md,
+# How to prove the common kinds). Pay text, recruiting notes and closing copy
+# about the job are dropped.
+FORM_STEP = re.compile(
+    r"^\s*(?:https?://|www\.)\S+\s*$"
+    r"|\b(?:complete|take|finish)\b.{0,60}\b(?:assessment|questionnaire|test)\b"
+    r"|\busing\s+this\s+link\b|\bapply\s+(?:here|now|online)\b"
+    r"|\bwilling(?:ness)?\s+to\s+(?:travel|relocate)\b|\btravel\b.{0,30}\d+\s*%"
+    r"|\b(?:legally\s+)?authori[sz]ed\s+to\s+work\b|\bwork\s+authori[sz]ation\b"
+    r"|\bvisa\s+sponsorship\b|\b(?:u\.?s\.?|united\s+states)\s+citizen(?:ship)?\b"
+    r"|\bsecurity\s+clearance\b", re.I)
+NOT_QUAL = re.compile(
+    r"\b(?:base\s+)?salary\b|\bpay\s+(?:range|band|rate|position)\b|\bcompensation\b"
+    r"|\b(?:per|a)\s+(?:year|hour|annum)\b|\bannual(?:ly)?\s+bonus\b|\bvariable\s+pay\b"
+    r"|\bwe\s+may\s+(?:also\s+)?consider\b|\bdifferent\s+position\s+or\s+title\b"
+    r"|^#li-|^(?:you'll|you\s+will)\s+(?:be\s+part\s+of|gain|get\s+to|join|help\s+build|"
+    r"have\s+the\s+(?:chance|opportunity))\b"
+    r"|^this\s+is\s+(?:an?\s+)?(?:opportunity|chance)\b|^working\s+closely\b", re.I)
+
+
 def qualifications(posting):
-    """{'required': [...], 'preferred': [...], 'moved': n}, verbatim, one per line."""
-    req, pref, moved = [], [], []
+    """{'required': [...], 'preferred': [...], 'form': [...], 'moved': n,
+    'dropped': n}, verbatim, one per line. 'form' holds the application's own
+    steps and questions (an assessment, travel, work authorization)."""
+    req, pref, moved, form, dropped = [], [], [], [], 0
     for text, tier, _bullet in tc.posting_lines(posting):
         text = text.strip()
         if not text or tier not in (1, 2):
+            continue
+        if FORM_STEP.search(text):
+            if not re.match(r"^\s*(?:https?://|www\.)", text):
+                form.append(text)
+            continue
+        if NOT_QUAL.search(text):
+            dropped += 1
             continue
         if tier == 2:
             pref.append(text)
@@ -126,7 +157,8 @@ def qualifications(posting):
         if req_parts:
             req.append(" ".join(req_parts))
         moved += [p for p, is_pref in parts if is_pref]
-    return {"required": req, "preferred": pref + moved, "moved": len(moved)}
+    return {"required": req, "preferred": pref + moved, "form": form, "moved": len(moved),
+            "dropped": dropped}
 
 
 # ------------------------------------------------------------------- resume --
@@ -780,6 +812,18 @@ def build(posting_path, resume_path=None, today=None, evidence=None, top=TOP):
     if q["moved"]:
         out.append(f"{q['moved']} clause(s) marked preferred inside a required item were moved to "
                    "Preferred.")
+        out.append("")
+    if q["form"]:
+        out.append("## Asked on the application, not proven on the resume")
+        out.append("")
+        out.append("Steps and questions the form asks. They stay off the page and decide the "
+                   "application anyway, so answer each one there.")
+        out.append("")
+        out += [f"- {cell(x, 300)}" for x in q["form"]]
+        out.append("")
+    if q["dropped"]:
+        out.append(f"{q['dropped']} line(s) inside the qualifications were pay text, recruiting notes "
+                   "or copy about the job, and were left out.")
         out.append("")
     if evs:
         out.append(f"Evidence: {ev_counts['found']} of {ev_counts['found'] + ev_counts['none']} "

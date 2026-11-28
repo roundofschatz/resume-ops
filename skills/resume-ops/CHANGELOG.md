@@ -2,6 +2,24 @@
 
 Every change to a rule bumps the version and adds a line here, the same day. A version number covers one state of the rules, never two.
 
+## 2.8.0 (2026-11-28)
+
+The size rule pushes now, not only flags. In the 2.7.0 test the same day (L08), every build kept "10 people" beside firm-wide claims, though the evidence named the team the work served: the rule said "raise it when the evidence states the larger unit," and the builders read that as permission, not a duty. Two scripts also misread real postings.
+
+**What changes on the page**
+- New: a count of people beside the group they were is the smaller claim. When the evidence says who the people were or who the work served, the line names the group, and a number stays only where it makes the claim bigger. Where the evidence names the group but not whether the count was all of it, ask once, record the answer, and write the largest size it allows.
+- New: the size pass is a step in both procedures, before the build. Every number, team, place, and result goes at the largest unit the evidence states, then the two checks. A claim left smaller than its evidence is as much a miss as one written past it.
+- New: the brief's SIZE line names each claim raised and each one held back, with what the evidence lacks.
+- New: the career years in the summary have to add up from the page. The first role in the count shows as a full role or in the earlier-career line. Two readers counted from the page's first date and read a true count as a stretch.
+- Changed: `draft_review.py`'s head-count flag says to write the group when the evidence names it. It still never fails a line and never changes a number.
+
+**Scripts**
+- `term_coverage.py` keeps two-letter terms the posting writes in capitals (AI, ML, UX, IT, HR and others). Every word under three letters used to drop, so "AI" never counted in an AI posting. On the resume the term counts only in capitals, so the pronoun "it" never counts as IT.
+- `requirement_check.py` reads "What will you need to be successful?", "Qualifications You Must Have", "Qualification We Prefer" and "Helpful experience" as the requirement headings they are. An assessment step, a link, travel, work authorization, citizenship and clearance go to their own list, "Asked on the application, not proven on the resume." Pay text, recruiting notes and copy about the job no longer count as qualifications. A "Who you are" profile reads as preferred when the posting also has a hard requirements list. On 12 live AI postings, 5 were misread before this; none are now.
+
+**Sources**
+- Added L08, the 2.7.0 against 2.6.0 test: three live postings, one candidate, six blind reads.
+
 ## 2.7.1 (2026-11-28)
 
 Found in the 2.7.0 test runs the same day: the head-count flag fired on "the whole firm, 130 employees in 12 offices," a line that already names the whole group. It now passes a count that follows "the whole" or "the entire" and the group's name, the same way it passes "all 130 employees." Nothing else changes.

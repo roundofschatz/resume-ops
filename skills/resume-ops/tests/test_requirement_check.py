@@ -329,5 +329,64 @@ class Evidence(unittest.TestCase):
         self.assertIn("| # | Type | Qualification | Status | Proof line (section) | Evidence (file, line, heading) | Action |", out)
 
 
+class PostingShapes(unittest.TestCase):
+    """2.8.0: shapes the reader missed in 5 of 12 live AI postings on
+    2026-11-28. Every posting here is invented."""
+
+    def test_question_and_must_have_headings_are_read(self):
+        a = ("Change Lead\n\nWhat will you need to be successful?\n\n"
+             "- 8+ years leading change programs.\n- Strong facilitation skills.\n")
+        b = ("Change Lead\n\nQualifications You Must Have\n\n- 10 years in change management.\n\n"
+             "Qualification We Prefer\n\n- Prosci certification.\n")
+        c = "Operator\n\nHelpful experience\n\n- Workforce management.\n"
+        self.assertEqual(rc.qualifications(a)["required"],
+                         ["8+ years leading change programs.", "Strong facilitation skills."])
+        qb = rc.qualifications(b)
+        self.assertEqual(qb["required"], ["10 years in change management."])
+        self.assertEqual(qb["preferred"], ["Prosci certification."])
+        self.assertEqual(rc.qualifications(c)["preferred"], ["Workforce management."])
+
+    def test_form_steps_are_their_own_list(self):
+        posting = ("Director, AI Enablement\n\nWhat you need\n\n"
+                   "- Complete the Harbor Index Assessment by using this link:\n"
+                   "- https://assessment.example.com/s/abc123\n"
+                   "- 10+ years in operations roles\n- Willingness to travel (10%-20%)\n")
+        q = rc.qualifications(posting)
+        self.assertEqual(q["required"], ["10+ years in operations roles"])
+        self.assertEqual(q["form"], ["Complete the Harbor Index Assessment by using this link:",
+                                     "Willingness to travel (10%-20%)"])
+
+    def test_pay_and_closing_copy_are_not_qualifications(self):
+        posting = ("Consultant\n\nRequirements\n\n- 3+ years of change management.\n"
+                   "- Experience managing a $2M budget.\n"
+                   "This range represents the minimum and maximum base salary we expect to pay.\n\n"
+                   "Nice to have:\nExperience in professional services.\n\n"
+                   "You'll be part of a team rethinking how the firm works.\n\n"
+                   "This is an opportunity to build expertise in AI.\n\n$90-120K per year\n")
+        q = rc.qualifications(posting)
+        self.assertEqual(q["required"], ["3+ years of change management.",
+                                         "Experience managing a $2M budget."])
+        self.assertEqual(q["preferred"], ["Experience in professional services."])
+        self.assertEqual(q["dropped"], 4)
+
+    def test_a_profile_beside_a_hard_list_reads_as_preferred(self):
+        both = ("AI Lead\n\nWho you are\n\n- You are a deep AI practitioner.\n\n"
+                "Minimum requirements\n\n- 5+ years of professional experience.\n")
+        alone = "AI Lead\n\nWho you are\n\n- You are a deep AI practitioner.\n"
+        qb = rc.qualifications(both)
+        self.assertEqual(qb["required"], ["5+ years of professional experience."])
+        self.assertEqual(qb["preferred"], ["You are a deep AI practitioner."])
+        self.assertEqual(rc.qualifications(alone)["required"], ["You are a deep AI practitioner."])
+
+    def test_the_checklist_prints_the_form_questions(self):
+        d = Path(tempfile.mkdtemp())
+        posting = d / "posting.md"
+        posting.write_text("Lead\n\nRequirements\n\n- 5+ years in operations.\n"
+                           "- Willingness to travel (25%)\n", encoding="utf-8")
+        out = rc.build(posting)
+        self.assertIn("## Asked on the application, not proven on the resume", out)
+        self.assertIn("Willingness to travel (25%)", out)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

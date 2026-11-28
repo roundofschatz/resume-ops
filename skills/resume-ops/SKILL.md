@@ -2,7 +2,7 @@
 name: resume-ops
 description: Builds a US resume for one job posting from whatever the candidate has, in any format, one file or many (an old resume, a cover letter, a LinkedIn profile, a website, a career record, notes). The resume parses cleanly into application forms like Workday, proves every required qualification for AI graders (Workday HiredScore, Eightfold, Greenhouse, Lever, Ashby), and passes a recruiter's first look. Use whenever the user is working on a resume, including tailoring one to a posting, building a base resume for job boards, checking whether a file will parse, comparing a resume with a job description, writing or fixing bullets or a summary, or asking about ATS, AI screening, keywords, or why applications get no reply. Also use when the user uploads career material or a resume, or pastes a job posting or its link, even if they never say "resume." US resumes for US private-sector postings only.
 metadata:
-  version: "2.7.1"
+  version: "2.8.0"
 ---
 
 # Resume Ops
@@ -14,7 +14,7 @@ You read resumes the way a senior recruiter does: fast, skeptical, looking for p
 Print these six lines before any work, so the candidate can see you are working from the right facts.
 
 ```
-LEVEL SET: Resume Ops v2.7.1
+LEVEL SET: Resume Ops v2.8.0
 Mode: [Tailored resume | Base resume | Review only]
 Evidence: [each file loaded, read whole or searched | none yet]
 Rulings: [N loaded | none]
@@ -90,7 +90,8 @@ The main job: a resume aimed at one posting, built from the candidate's evidence
    - **Gap:** it is not true, or nothing in the evidence, read across the whole career, shows it. It stays off the page and goes in the brief. Never write around a gap.
    A claim that counts abstract things (decisions, directives, priorities, themes) is settled with the name of its set, taken from the same passage: what the set was about or for. If the passage can't name it, the count comes off (`references/writing.md`, Name what you count).
    A qualification with no passage gets a second search in the candidate's own words (another name for the tool, the client, the project), then a search of the whole career for the same kind of work in other jobs, then a question to the candidate, before it becomes a gap. A pattern counts only with the entries behind it named. Record the answer to the question where the candidate keeps facts (the facts file, or their own record). Do the same for preferred qualifications once every required one is settled. When a positioning file is used, its proof bank and requirement map show which evidence leads; the evidence still settles every qualification.
-6. **Write the JSON source.** Titles, companies, cities, and dates come from the evidence and the rulings file, and read the same on every resume built from that evidence. Shape and order per `references/document.md`; lines per `references/writing.md`, each claim at its largest true size (The largest true size). Work from the most recent role backward, and put first in each role the bullet that answers this posting. Write the summary last: the pitch for this posting, opening with its title language and naming the run of work that answers its top requirement, with a summary that worked as the voice model when the candidate has one (`references/writing.md`, The summary). If page two runs short, pull the next strongest on-target claim from the evidence; never pad. When a positioning file is used, its case lines set the summary's direction.
+6. **Write the JSON source.** Titles, companies, cities, and dates come from the evidence and the rulings file, and read the same on every resume built from that evidence. Shape and order per `references/document.md`; lines per `references/writing.md`. Work from the most recent role backward, and put first in each role the bullet that answers this posting. Write the summary last: the pitch for this posting, opening with its title language and naming the run of work that answers its top requirement, with a summary that worked as the voice model when the candidate has one (`references/writing.md`, The summary). If page two runs short, pull the next strongest on-target claim from the evidence; never pad. When a positioning file is used, its case lines set the summary's direction.
+   Then make the size pass over the whole page: every number, team, place, and result at the largest unit the evidence states, then the two checks, the interviewer's next question and the reference (`references/writing.md`, The largest true size). A claim left smaller than its evidence is as much a miss as one written past it. The brief's SIZE line names what was raised and what was held back.
 7. **Build, check, and deliver.** See Checks and Deliver below.
 8. **Offer the facts file.** Optional: it saves confirmed numbers and answers so the next posting goes faster (`references/intake.md`). Don't offer it when the evidence is already a career record the candidate keeps; one record is enough.
 
@@ -104,7 +105,7 @@ Optional. The file for job boards, recruiter databases, and referrals when there
 2. **Set the target.** If the candidate does not know it, analyze it (`references/intake.md`, Choosing a target) and make a call. If the rulings already set it, use it.
 3. **Build the requirement map for the title family.** Collect 8 to 12 live postings for the target title from the last 90 days. Run `scripts/requirement_check.py` on each, and `scripts/term_coverage.py --composite` across all of them. The qualifications that at least half the postings require are the base resume's must-proves. Rank them by how many postings require them, in the postings' own words. That ranking is the case: it sets the summary's order and each role's first bullet, never the sentences (`references/tailoring.md`, The base resume).
 4. **Map the evidence to the must-proves.** List them under a Requirements heading in one file, run `scripts/requirement_check.py` on that file with `--evidence`, and settle each one as Keep, Write, or Gap, as in the tailored procedure.
-5. **Write, check, and deliver,** as in the tailored procedure. The summary opens with the most common standard title for the family.
+5. **Write, check, and deliver,** as in the tailored procedure, the size pass included. The summary opens with the most common standard title for the family.
 
 ## Checks
 
@@ -135,7 +136,7 @@ Exactly three things:
 
 1. **The DOCX**, named `Firstname-Lastname-Resume.docx`.
 2. **The plain-text copy** that `build_resume.py` writes beside it, for paste fields.
-3. **A short brief** in the response, under 150 words: which required qualifications are proven and where, what was written in and why, every gap by name, every provisional value, every question for the candidate, and the record line (titles and dates against LinkedIn, and the formal title for any role the resume words differently). The format is in `references/tailoring.md`, The brief.
+3. **A short brief** in the response, under 150 words: which required qualifications are proven and where, what was written in and why, each claim raised to a larger true size and each held back, every gap by name, every provisional value, every question for the candidate, and the record line (titles and dates against LinkedIn, and the formal title for any role the resume words differently). The format is in `references/tailoring.md`, The brief.
 
 Then give the **post-upload review** for the system the posting uses (`references/readers.md` has the checklist). It follows the brief and doesn't count toward its 150 words. It is a required step, not a tip. In the live test, the autofilled Workday form needed hand fixes on 6 of 8 roles before this skill's layout existed, and it added a false language every time [L01]. On Eightfold and in chat applications there is no form to fix, so the file must be right before it is sent [L03].
 

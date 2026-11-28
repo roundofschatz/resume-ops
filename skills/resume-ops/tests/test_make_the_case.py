@@ -42,9 +42,26 @@ class LargestTrueSize(unittest.TestCase):
         self.assertIn("**Never invent a number, title, date, employer, client, city, or credential.**",
                       text("SKILL.md"))
 
-    def test_the_write_step_points_at_it(self):
+    def test_the_write_step_makes_a_size_pass(self):
+        """2.8.0: the size rule is a step, not only a flag. A claim left
+        smaller than its evidence is a miss, and the brief says what moved."""
         body = section(text("SKILL.md"), "Procedure: tailored resume")
-        self.assertIn("each claim at its largest true size", body)
+        self.assertIn("make the size pass over the whole page", body)
+        self.assertIn("A claim left smaller than its evidence is as much a miss", body)
+        self.assertIn("SIZE line", body)
+        self.assertIn("the size pass included", section(text("SKILL.md"), "Procedure: base resume"))
+        self.assertRegex(text("references/tailoring.md"), r"(?m)^SIZE: ")
+
+    def test_a_group_beats_a_smaller_count_of_the_same_people(self):
+        body = section(text("references/writing.md"), "The largest true size")
+        self.assertIn("A count of people beside the group they were is the smaller claim", body)
+        self.assertIn("ask the candidate once, record the answer", body)
+        self.assertIn("L08", body)
+
+    def test_the_career_years_show_on_the_page(self):
+        md = text("references/writing.md")
+        self.assertIn("The page shows where the count starts", md)
+        self.assertIn("earlier-career line", md)
 
 
 class MakeTheCase(unittest.TestCase):

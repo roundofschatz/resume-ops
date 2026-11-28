@@ -281,5 +281,45 @@ class Composite(unittest.TestCase):
         self.assertIn("route planning", out)
 
 
+class ShortTerms(unittest.TestCase):
+    """2.8.0: a two-character term the posting writes in capitals counts. Before
+    it, every word under three letters was dropped, so "AI" never counted in an
+    AI posting. On the resume it counts only in capitals."""
+    POSTING = """AI Enablement Lead, Harbor Freight Labs
+
+Requirements
+- Lead AI adoption with IT stakeholders and HR partners.
+- Train teams on AI tools and measure adoption.
+- Use it to change how teams work.
+"""
+
+    def terms(self):
+        return {t for t, _s, _tier, _sp in tc.term_list(self.POSTING)}
+
+    def test_capitalized_short_terms_are_kept(self):
+        terms = self.terms()
+        for term in ("ai", "it stakeholders", "ai tools"):
+            self.assertIn(term, terms, term)
+
+    def test_a_lowercase_short_word_is_not_a_term(self):
+        posting = "Planner\n\nRequirements\n- Use it to plan the work and ux of the site.\n"
+        terms = {t for t, _s, _tier, _sp in tc.term_list(posting)}
+        self.assertNotIn("it", terms)
+        self.assertNotIn("ux", terms)
+
+    def test_the_pronoun_never_counts_as_it(self):
+        pronoun = tc.Resume.from_text("Experience\n- Built the system and the team still runs it.\n")
+        caps = tc.Resume.from_text("Experience\n- Rolled out AI tools with the IT team.\n")
+        self.assertEqual(tc.find("it", pronoun)[0], 0)
+        self.assertEqual(tc.find("it", caps)[0], 1)
+        self.assertEqual(tc.find("ai", caps)[0], 1)
+
+    def test_ai_reaches_the_composite(self):
+        other = self.POSTING.replace("Harbor Freight Labs", "Cobalt Mills")
+        comp = tc.composite_terms([self.POSTING, other])
+        self.assertIn("ai", comp)
+        self.assertEqual(comp["ai"][1], 1)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -94,6 +94,7 @@ Under 150 words, in the response, delivered with the DOCX and the plain-text cop
 EVIDENCE: career-notes.md (read whole); record.md (searched).
 REQUIREMENTS: 6 of 7 required proven (R4 Qualtrics: gap). 2 of 5 preferred.
 WRITTEN IN: R2 team of 6 (Acme role); R5 dashboards in Tableau (Acme role).
+SIZE: raised "trained 8 dispatchers" to "the whole dispatch team" (record names the team); held "regional" (not in the record; asked).
 GAPS: Qualtrics, SQL.
 PROVISIONAL: "4 warehouses" (material says 4 and 5; asked).
 QUESTIONS: opt out of the AI screen? (posting offers it)
