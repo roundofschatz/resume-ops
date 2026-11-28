@@ -399,6 +399,26 @@ class HeadCount(unittest.TestCase):
         self.assertEqual(dr.basis("head count"), "(judgment)")
 
 
+class MultipleAsAWord(unittest.TestCase):
+    """2.8.1: "halved" for two measured results (40% and 50%) is a stronger word,
+    not a larger unit. It is flagged for a check against the figures, never failed."""
+
+    def test_halved_and_doubled_are_reviews(self):
+        bullets = Summary.BULLETS + ["Rebuilt the dock schedule and halved dock time at Harbor.",
+                                     "Doubled the yard's daily throughput at Harbor in 2021."]
+        fails, reviews = dr.review(resume(Summary.GOOD, bullets))
+        self.assertFalse([n for _i, n, _h, _x in fails if n == "multiple said as a word"])
+        hits = [h for _i, n, h, _x in reviews if n == "multiple said as a word"]
+        self.assertIn("halved", hits)
+        self.assertIn("Doubled", hits)
+        self.assertEqual(dr.basis("multiple said as a word"), "[L08]")
+
+    def test_the_rule_is_stated_beside_the_size_rule(self):
+        md = (ROOT / "references" / "writing.md").read_text(encoding="utf-8")
+        body = md.split("## The largest true size", 1)[1].split("\n## ", 1)[0]
+        self.assertIn("Two measured results stay two", body)
+
+
 class CareerTotals(unittest.TestCase):
     """v2.0.1: a total the candidate confirmed that spans several jobs may sit in
     the summary with no single role behind it."""

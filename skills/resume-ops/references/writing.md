@@ -59,7 +59,7 @@ A count of people beside the group they were is the smaller claim. When the evid
 
 Make the size pass on purpose, before the checks: read every number, team, place, and result on the page and write each at the largest unit the evidence states. A line left at a smaller size than its evidence is a miss, the same as a line written past it. The brief's SIZE line names each claim raised and each one held back, with what the evidence lacks (`references/tailoring.md`, The brief).
 
-Size is a bigger true unit, never a stronger word. "Built" stays built, not "founded." Where the evidence splits a group (27 trained to run it, the rest onboarded), the line keeps the split. Size never widens the candidate's part: on shared work, claim the layer you worked at (Bullets) at its full reach. A figure the candidate ruled one way is said that way.
+Size is a bigger true unit, never a stronger word. "Built" stays built, not "founded." Where the evidence splits a group (27 trained to run it, the rest onboarded), the line keeps the split. Two measured results stay two: "cut the close 40% the first quarter and 50% the next," never "halved it," which is true of one. Size never widens the candidate's part: on shared work, claim the layer you worked at (Bullets) at its full reach. A figure the evidence or the candidate fixed in one form is said in that form. `draft_review.py` flags "halved," "doubled" and "tripled" for a check against the figures [L08].
 
 Every claim at size passes two checks before it goes on the page:
 

@@ -2,6 +2,13 @@
 
 Every change to a rule bumps the version and adds a line here, the same day. A version number covers one state of the rules, never two.
 
+## 2.8.1 (2026-11-28)
+
+Found in the 2.8.0 test runs the same day (L08): pushed to write every claim at its largest size, two of three summaries said "halved" where the evidence held two measured runs, 40% and 50%, and a ruled form for the figure. That is a stronger word, not a larger unit.
+
+- New: two measured results stay two ("cut the close 40% the first quarter and 50% the next," never "halved it"), and a figure the evidence or the candidate fixed in one form is said in that form (`references/writing.md`, The largest true size).
+- New: `draft_review.py` flags "halved," "doubled," "tripled" and "quadrupled" for a check against the figures. A review flag, never a fail: the word is right when the evidence measured exactly that.
+
 ## 2.8.0 (2026-11-28)
 
 The size rule pushes now, not only flags. In the 2.7.0 test the same day (L08), every build kept "10 people" beside firm-wide claims, though the evidence named the team the work served: the rule said "raise it when the evidence states the larger unit," and the builders read that as permission, not a duty. Two scripts also misread real postings.

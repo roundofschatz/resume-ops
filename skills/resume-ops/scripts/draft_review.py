@@ -1139,6 +1139,7 @@ def self_rating(text, allow=()):
 # defended or retired on its evidence. A check not listed is the skill's
 # judgment. IDs point to references/sources.md.
 BASIS = {
+    "multiple said as a word": "[L08]",
     "LLM marker word": "[S122]",
     "first person": "[S66, S128]",
     "third-person verb": "[S131, S133, S145]",
@@ -1358,6 +1359,17 @@ HEADCOUNT_FIX = ("A head count. When the evidence names the group these people w
                  "true size). List it on the brief's SIZE line either way.")
 WHOLE_GROUP = re.compile(r"(?:\b(?:all|every|each of the|all of (?:the|its|their))\s+"
                          r"|\b(?:whole|entire)\s+[\w-]+(?:\s+[\w-]+)?,?\s+)$", re.I)
+
+
+# A multiple said as a word ("halved", "doubled"). True only when the evidence
+# measured exactly that; two results ("40% and then 50%") or a range is not
+# "halved". A REVIEW flag: the 2.8.0 test builds reached for "halved" when the
+# record held two runs and a ruled form for the figure [L08].
+ROUND_MULTIPLE = re.compile(r"\b(?:halv(?:ed|es|ing)|doubl(?:ed|es|ing)|tripl(?:ed|es|ing)|"
+                            r"quadrupl(?:ed|es|ing))\b", re.I)
+ROUND_FIX = ("A multiple said as a word. Keep it only if the evidence measured exactly that. "
+             "Two results or a range stay as the evidence gives them (references/writing.md, "
+             "The largest true size).")
 
 
 def head_counts(text):
@@ -1591,6 +1603,8 @@ def review(blocks, career_totals=(), serial_comma=False, allow=()):
                 "Anyone could have written this about anyone. Add the specific.")
         for hit in dict.fromkeys(head_counts(b.text)):
             add(REVIEW, b.n, "head count", hit, HEADCOUNT_FIX)
+        for m in ROUND_MULTIPLE.finditer(b.text):
+            add(REVIEW, b.n, "multiple said as a word", m.group(0), ROUND_FIX)
 
     ends_pct = [b for b in role_bullets if PERCENT_END.search(b.text)]
     if role_bullets and len(ends_pct) * 3 > len(role_bullets):
@@ -1664,6 +1678,8 @@ def review(blocks, career_totals=(), serial_comma=False, allow=()):
                 "Let the work show it. Name the role and the proof.")
         for hit in dict.fromkeys(head_counts(text)):
             add(REVIEW, first_n, "head count", hit, HEADCOUNT_FIX)
+        for m in ROUND_MULTIPLE.finditer(text):
+            add(REVIEW, first_n, "multiple said as a word", m.group(0), ROUND_FIX)
 
         # figures and named clients that live only here
         seen = set()
