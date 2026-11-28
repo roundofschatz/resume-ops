@@ -2,6 +2,10 @@
 
 Every change to a rule bumps the version and adds a line here, the same day. A version number covers one state of the rules, never two.
 
+## 2.8.2 (2026-11-28)
+
+Found in the 2.8.0 test runs the same day: one build put an internship from the year before the career count started into the earlier-career line, and the reader counted 17 years where the summary said 16. Work from before the count starts stays off the page or says what it was (`references/writing.md`, The summary).
+
 ## 2.8.1 (2026-11-28)
 
 Found in the 2.8.0 test runs the same day (L08): pushed to write every claim at its largest size, two of three summaries said "halved" where the evidence held two measured runs, 40% and 50%, and a ruled form for the figure. That is a stronger word, not a larger unit.

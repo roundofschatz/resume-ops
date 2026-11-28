@@ -62,6 +62,7 @@ class LargestTrueSize(unittest.TestCase):
         md = text("references/writing.md")
         self.assertIn("The page shows where the count starts", md)
         self.assertIn("earlier-career line", md)
+        self.assertIn("Work from before the count starts", md)
 
 
 class MakeTheCase(unittest.TestCase):
