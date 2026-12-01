@@ -67,7 +67,7 @@ The company-first order comes from the Workday tests. The bold title comes from 
 
 ### Titles
 
-- **The candidate's real title.** Never change a past title to match a posting.
+- **The candidate's real title, everywhere it appears.** Never change a past title to match a posting. A title is copied from the record, word for word: never paraphrased, shortened, generalized, or inferred from the duties a bullet lists. This holds on the title line and in every other place a title reaches the page, the summary, a bullet, the headline, and the earlier-career line included (`references/writing.md`, The summary). The two changes below are the only ones a title takes, and each is the candidate's call, recorded.
 - **No comma and no parenthesis in a title.** Workday keeps only the text before either one [L01]. A title with a qualifier is written descriptor first, positional word after, with no punctuation and the same words: "Senior Analyst, Supply Chain" becomes "Supply Chain Senior Analyst"; "Nurse Manager, Cardiac ICU" becomes "Cardiac ICU Nurse Manager". This moves words that are already in the formal title. It adds none.
 - **A word the employer never used** (a discipline added to a generic title, such as "Brand Strategy Senior Associate" for a formal "Senior Associate") is the candidate's call. Name the risk when asking: a background check returns the formal title and may note the difference [S81, S83]. Reorders are low risk; an added word is medium risk unless handled (`references/readers.md`, The record check).
 - **Either way, the formal title goes into the forms.** In the post-upload review and on any background-check form, the candidate types the title exactly as held. The resume keeps the version the candidate approved.

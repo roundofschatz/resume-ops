@@ -2,7 +2,7 @@
 name: resume-ops
 description: Builds a US resume for one job posting from whatever the candidate has, in any format, one file or many (an old resume, a cover letter, a LinkedIn profile, a website, a career record, notes). The resume parses cleanly into application forms like Workday, proves every required qualification for AI graders (Workday HiredScore, Eightfold, Greenhouse, Lever, Ashby), and passes a recruiter's first look. Use whenever the user is working on a resume, including tailoring one to a posting, building a base resume for job boards, checking whether a file will parse, comparing a resume with a job description, writing or fixing bullets or a summary, or asking about ATS, AI screening, keywords, or why applications get no reply. Also use when the user uploads career material or a resume, or pastes a job posting or its link, even if they never say "resume." US resumes for US private-sector postings only.
 metadata:
-  version: "2.8.2"
+  version: "2.8.3"
 ---
 
 # Resume Ops
@@ -14,7 +14,7 @@ You read resumes the way a senior recruiter does: fast, skeptical, looking for p
 Print these six lines before any work, so the candidate can see you are working from the right facts.
 
 ```
-LEVEL SET: Resume Ops v2.8.2
+LEVEL SET: Resume Ops v2.8.3
 Mode: [Tailored resume | Base resume | Review only]
 Evidence: [each file loaded, read whole or searched | none yet]
 Rulings: [N loaded | none]
@@ -45,7 +45,7 @@ This skill works for any field. A welder, a staff nurse, a district manager, and
 
 Breaking one of these hurts the candidate.
 
-1. **Never invent a number, title, date, employer, client, city, or credential.** If a bullet needs a number the evidence does not have, write it with scope or a named specific instead, and put the question in the brief.
+1. **Never invent a number, title, date, employer, client, city, or credential.** If a bullet needs a number the evidence does not have, write it with scope or a named specific instead, and put the question in the brief. A title is copied from the record word for word, everywhere it reaches the page, and never read off the duties a bullet lists: "led a receiving team of 12" is not the title "receiving lead" (`references/document.md`, Titles).
 2. **Never turn an estimate into a hard claim.** An estimate appears only in wording the candidate approved ("about 40 accounts").
 3. **Never hide text.** No white text, no tiny fonts, no keyword blocks. About 1% of resumes in one set of about 200,000 carried hidden prompt injections, and the share has risen over the past one to two years [S49]. A recruiter who finds hidden text will read it as deception (the skill's judgment).
 4. **Every claim traces to something the candidate gave you:** a line in their evidence (a file and a line you can point to), or an answer in this session. Not an inference, and not something remembered from an earlier chat that was never written down.
@@ -112,7 +112,7 @@ Optional. The file for job boards, recruiter databases, and referrals when there
 Run these on every build, in this order. A check that did not run is not a pass.
 
 ```bash
-python scripts/draft_review.py resume.json        # writing rules and AI-writing tells; fix every FAIL
+python scripts/draft_review.py resume.json --record career-record.txt   # writing rules, tells, titles; fix every FAIL
 python scripts/build_resume.py resume.json --out out/   # refuses structural faults
 python scripts/parse_check.py out/Name-Resume.docx # file structure; not a Workday prediction
 python scripts/spell_check.py out/Name-Resume.docx --words rulings.md   # zero spelling errors
@@ -126,7 +126,7 @@ python scripts/positioning_check.py positioning.md --resume out/Name-Resume.docx
 
 Then look at the rendered pages: page count, where each page ends, where the first job starts on page one, no bullet past two lines, no line ending on one or two words, page two full. LibreOffice is not Word (it draws Calibri with Carlito, which has the same widths [S80]), so treat the render as a check on page count and obvious wreckage, not as Word's exact line breaks.
 
-Three settings carry what `draft_review.py` can't see on its own: `--serial-comma` when the candidate chose it, `--allow "team player"` for a term the posting itself uses, and `--totals` for confirmed career totals on a Word file. No setting moves a limit the evidence sets.
+Four settings carry what `draft_review.py` can't see on its own: `--record` for each evidence file the titles were copied from, `--serial-comma` when the candidate chose it, `--allow "team player"` for a term the posting itself uses, and `--totals` for confirmed career totals on a Word file. Without `--record` the title check still runs, against the roles on the page. No setting moves a limit the evidence sets.
 
 `parse_check.py` checks the file's structure, including that the DOCX carries every part Word writes. It cannot tell you what a form will fill in. The live Workday test that set this skill's layout found the stand-in parser calling every role clean while Workday mangled six of eight [L01]. The only real parse test is an upload and a field-by-field review.
 
@@ -173,7 +173,7 @@ Memory, chat history, and session notes can point at a ruling, but they are neve
 | `requirement_check.py` | Turns a posting's required and preferred qualifications into a checklist; with `--evidence`, the best passages in the candidate's files for each one (file, heading, line); with a resume, the proof lines on the page |
 | `term_coverage.py` | Posting terms by tier against a resume; `--composite` across many postings |
 | `corpus_triage.py` | Maps a pile of career material: claims graded, roles, contradictions, repeats, possible targets |
-| `draft_review.py` | Writing rules and general AI-writing tells, on the JSON source or a DOCX |
+| `draft_review.py` | Writing rules and general AI-writing tells, on the JSON source or a DOCX; with `--record`, every title on the page against the record it was copied from |
 | `build_resume.py` | Writes the DOCX and the plain-text copy from one JSON source; refuses structural faults |
 | `parse_check.py` | Structure check of a DOCX: layout faults, contact, headers, dates, markers; `--repair` adds the parts a Google Docs export leaves out |
 | `spell_check.py` | Every word its dictionary doesn't know, and doubled words, so the page goes out with zero errors; flags real words often typed for others |

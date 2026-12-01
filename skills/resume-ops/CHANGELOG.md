@@ -2,6 +2,26 @@
 
 Every change to a rule bumps the version and adds a line here, the same day. A version number covers one state of the rules, never two.
 
+## 2.8.3 (2026-12-01)
+
+Found in the November 30 test runs: a build named a role the writer never held. The record ran warehouse associate, then Warehouse Lead, then Shift Supervisor at one employer, and the summary called the middle role a "receiving lead", read off that role's own bullet, "led a receiving team of 12". An invented title is a factual misstatement on a document the candidate sends, and it is the one claim the record check always reaches: a background check returns the formal title from the employer's payroll [S81, S83].
+
+The latitude sat in the summary rules, and it opened across 2.6.0 and 2.7.0. Through 2.4.4 the summary's first slot was the only place a title appeared, and it held the target's title language. 2.6.0 replaced the slots with free prose about the run of work and what the candidate has built and led. 2.7.0 added "keep one employer's points in one sentence, oldest first", which is where a promotion track gets written. Beside those sat three rules that ask for paraphrase: say it in simpler form, restate the claim shorter and at a higher level, and never copy a bullet word for word. None of them excepted a title, and the one rule that says a title is copied lived in `references/document.md` under the role layout, where it read as the title line's business.
+
+**What changes on the page**
+- New: a title is copied, never paraphrased, everywhere it reaches the page. The summary, a bullet, the headline, and the earlier-career line, not the title line alone. Never shortened, never generalized, and never read off the duties a bullet lists (`references/writing.md`, The summary; `references/document.md`, Titles).
+- Changed: the three paraphrase rules now except a title. A title is the one thing never said in simpler form, and the one thing inside a sentence that is copied as it stands.
+- Changed: the posting's title language opens the summary and reaches no other line. It describes the work, so it names no employer and no dates, and it never stands in for a title the candidate held.
+- Changed: where one employer's sentence runs a promotion track, it names each role in the record's words.
+- Changed: hard rule 1 says how a title gets invented. "Led a receiving team of 12" is not the title "receiving lead".
+
+**Scripts**
+- `draft_review.py` fails a title the candidate's roles do not hold. A role noun on its own is a description and passes ("moved up to lead", "runs a second shift"); a role noun with a word in front of it is a title, so it has to carry the record's words for one. An adjective in front of a whole title passes ("former warehouse lead"), and so does a shorter form built only from that title's own words ("shift supervisor" for "Shift Supervisor, Distribution Center"). A plural names other people, not the candidate's title, and passes. Certifications and Education are not job titles and are left alone.
+- `draft_review.py --record FILE` reads the titles against the evidence they were copied from, and fails a word in a title line that appears nowhere in it. Repeat the setting for each file. Without it the check still runs, against the roles on the page, so a paraphrase in the summary fails either way.
+- `tests/test_titles.py` is new: the November 30 case, with the writer's name changed, plus the lines that have to keep passing.
+
+**Left alone, and why:** the same test run read the summary as a restatement of the bullets, since the on-time figure and the promotion track each appeared twice on one 248-word page. That repetition is the rule, not a slip. The application form has no summary field [S02], field matchers score only the skills, titles, dates, companies, and years they extract [S16], and AI graders look for the proof inside the job [S05, S31], so a claim that lives only in the summary may not count, and `draft_review.py` fails one that does. Shortening the summary to drop the repeat would reverse a rule that several sources and a live test back [L05], and it needs its own evidence: the test is the candidate's own callbacks by summary length. The run also found four of the positioning file's words to use missing from the page, though the facts behind them reached it. `positioning_check.py --resume` already reports exactly that, and the words are advisory, so the evidence still decides which line can carry one.
+
 ## 2.8.2 (2026-11-28)
 
 Found in the 2.8.0 test runs the same day: one build put an internship from the year before the career count started into the earlier-career line, and the reader counted 17 years where the summary said 16. Work from before the count starts stays off the page or says what it was (`references/writing.md`, The summary).

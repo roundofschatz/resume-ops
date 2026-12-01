@@ -33,9 +33,16 @@ Every finding prints its evidence: a source ID from references/sources.md,
 or "judgment" for a rule no source tests. A judgment call stays one until a
 test settles it (references/writing.md, AI-writing tells).
 
-Three settings carry what the script can't see on its own. None of them can
+A title is copied from the record, never paraphrased. --record points at the
+evidence the titles were copied from, so every title on the page is read against
+it. Without it the check still runs, against the roles on the page.
+
+Four settings carry what the script can't see on its own. None of them can
 push against a rule that a source backs:
 
+  --record FILE           an evidence file the titles were copied from, so a
+                          title on the page that the record does not hold fails;
+                          repeat it for each file
   --serial-comma          the candidate chose the serial comma, where the
                           evidence is silent: a clear list of three or more
                           without one fails
@@ -48,6 +55,7 @@ Stdlib only.
 
 Usage:
     python draft_review.py resume.json
+    python draft_review.py resume.json --record career-record.txt
     python draft_review.py resume.docx --serial-comma --allow "team player"
 """
 
@@ -1150,6 +1158,8 @@ BASIS = {
     "long bullet": "[S62, S136]",
     "cliche": "[S123]",
     "evidence only in the Summary": "[S02, S16]",
+    "title not in the record": "[S81, S83]",
+    "title word not in the record": "[S81, S83]",
     "skills line inside Experience": "[S44]",
     "skill in no role bullet": "[L05]",
     "bullet under Summary": "[L05]",
@@ -1291,6 +1301,166 @@ def name_runs(text, acronyms=True):
 
 def contains_name(name, text):
     return re.search(r"(?<![\w-])" + re.escape(name.lower()) + r"(?![\w-])", plain(text).lower())
+
+
+# --- titles copied from the record ------------------------------------------
+# Hard rule 1: a title is copied, never paraphrased. The failure this catches is
+# a title read off the duties, where a record holding "Warehouse Lead" and "led
+# a receiving team of 12" turns into "receiving lead" on the page.
+#
+# A role noun standing alone describes the work and claims no title ("moved up
+# to lead", "runs a second shift"). A role noun with a word in front of it is a
+# title, so the phrase has to carry the record's words for one: either every
+# word of it belongs to a single title, or it holds one whole title word for
+# word, with a plain adjective in front ("former warehouse lead").
+#
+# The titles come from the roles on the page and, when --record gives one, from
+# every role line in the record. Without a record the page's own roles carry the
+# check: the title line is copied from the record, and profile_check.py reads it
+# against the candidate's LinkedIn jobs file.
+
+TITLE_WORD = re.compile(r"[A-Za-z][A-Za-z'&.-]*")
+TITLE_QUALIFIER = re.compile(r"[,(/|]")    # "Shift Supervisor, Distribution Center"
+TITLE_LINK = _wordset("of for in at on to and &")
+# A word in front of a role noun that cannot be part of a title.
+NOT_TITLE_WORD = FUNCTION_WORDS | _wordset("""
+ became becomes become promoted hired joined named appointed elected make makes making
+ is are was were be been being has have had do does did will would can could may might must
+ now then later next last earlier recently currently previously once again still
+ first secondly third fourth fifth
+ one two three four five six seven eight nine ten eleven twelve dozen many few several
+ """)
+# Going left from a role noun: one word joined by a single space or a hyphen.
+BEFORE_WORD = re.compile(r"(?:^|[^\w'&.-])([A-Za-z][A-Za-z'&.-]*)[  -]$")
+
+
+def title_words(title):
+    """A title as (the words of the title proper, every word in it). The proper
+    part is what comes before a comma or a paren, which is all Workday keeps
+    [L01]; the parser-safe form moves the rest in front with the same words
+    (references/document.md, Titles)."""
+    proper = TITLE_QUALIFIER.split(title)[0].strip() or title
+    return ([w.lower() for w in TITLE_WORD.findall(proper)],
+            {w.lower() for w in TITLE_WORD.findall(title)})
+
+
+def title_noun(words):
+    """The noun a title turns on: the last word before "of" or "for", else the
+    last word. "Director of Nursing" turns on "director", "Warehouse Lead" on
+    "lead"."""
+    for i, w in enumerate(words):
+        if i and w in TITLE_LINK:
+            return words[i - 1]
+    return words[-1] if words else ""
+
+
+def record_roles(text):
+    """Every title on a role line in the record: "Warehouse Lead | May 2018 to
+    Dec 2021". A record written another way gives none, and the page's own roles
+    carry the check."""
+    out = []
+    for line in text.splitlines():
+        m = DATES_LINE.match(line.strip())
+        if m:
+            left = m.group("left").strip()
+            if not PLACE_LINE.match(left):
+                out.append(left)
+    return out
+
+
+def _run(run, seq):
+    """`run` appears in `seq` as a word run, in order."""
+    return bool(run) and any(seq[i:i + len(run)] == run
+                             for i in range(len(seq) - len(run) + 1))
+
+
+class Titles:
+    """The titles the candidate held, filed under the noun each one turns on."""
+
+    def __init__(self, titles=(), record=""):
+        self.record = plain(record or "")
+        self.record_words = {w.lower() for w in TITLE_WORD.findall(self.record)}
+        self.proper, self.all, self.vocab = {}, {}, set()
+        for t in [t for t in titles if t] + record_roles(self.record):
+            words, every = title_words(t)
+            noun = title_noun(words)
+            if not noun:
+                continue
+            self.proper.setdefault(noun, []).append(words)
+            self.all.setdefault(noun, []).append(every)
+            self.vocab |= every
+
+    def nouns(self):
+        return set(self.proper)
+
+    def holds(self, phrase, noun):
+        """True when a phrase ending on a role noun is a title the candidate
+        held: every word of it belongs to one title, or it carries one whole
+        title of two words or more, word for word."""
+        if any(all(w in every for w in phrase) for every in self.all.get(noun, ())):
+            return True
+        return any(len(words) > 1 and _run(words, phrase)
+                   for words in self.proper.get(noun, ()))
+
+    def missing_words(self, title):
+        """The words of a title that appear nowhere in the record. Empty when no
+        record was given, since then there is nothing to read them against."""
+        if not self.record_words:
+            return []
+        out, seen = [], set()
+        for w in TITLE_WORD.findall(title):
+            if w.lower() in self.record_words or w.lower() in seen:
+                continue
+            seen.add(w.lower())
+            out.append(w)
+        return out
+
+
+def title_modifiers(text, pos, titles, drop=()):
+    """(the words in front of a role noun that could be part of a title, where
+    they start). Stops at a function word, a verb, a number, an employer's name,
+    or any punctuation but a hyphen. A word ending in -ed is a participle unless
+    one of the candidate's titles uses it ("Licensed Practical Nurse")."""
+    out, i, start = [], pos, pos
+    while len(out) < 3:
+        m = BEFORE_WORD.search(text[:i])
+        if not m:
+            break
+        w = m.group(1).lower()
+        if w in NOT_TITLE_WORD or w in drop:
+            break
+        if w.endswith("ed") and w not in titles.vocab:
+            break
+        out.insert(0, w)
+        i = start = m.start(1)
+    return out, start
+
+
+def title_hits(text, titles, drop=(), opening=False):
+    """Role phrases on the page that no title of the candidate's holds. A bare
+    role noun is a description and passes. The summary's opening phrase carries
+    the posting's title language by rule (references/writing.md, The summary),
+    so it is left alone."""
+    t = plain(text)
+    nouns = titles.nouns()
+    if not nouns:
+        return []
+    first = next((m.start() for m in TITLE_WORD.finditer(t)), -1)
+    hits, seen = [], set()
+    for m in TITLE_WORD.finditer(t):
+        noun = m.group(0).lower()
+        if noun not in nouns:
+            continue
+        mods, start = title_modifiers(t, m.start(), titles, drop)
+        if not mods or (opening and start <= first):
+            continue
+        phrase = mods + [noun]
+        said = " ".join(phrase)
+        if said in seen or titles.holds(phrase, noun):
+            continue
+        seen.add(said)
+        hits.append(said)
+    return hits
 
 
 # --- keyword strips, counts ---------------------------------------------------
@@ -1507,12 +1677,14 @@ def tell_hits(text, list_like=False, in_summary=True, serial_comma=False, allow=
     return [o for o in out if not (o[0] == REVIEW and o[1] in fails)]
 
 
-def review(blocks, career_totals=(), serial_comma=False, allow=()):
+def review(blocks, career_totals=(), serial_comma=False, allow=(), record=""):
     """(fails, reviews), each a list of (block number, rule, hit, fix).
     `career_totals` are the totals the candidate confirmed ("100+ workshops");
     they may sit in the summary with no single role behind them.
     `serial_comma` is the candidate's ruling for the serial comma. `allow` holds
-    terms the posting itself uses, which pass the cliche check once."""
+    terms the posting itself uses, which pass the cliche check once. `record` is
+    the text of the evidence the titles were copied from, so a title on the page
+    that the record does not hold fails."""
     fails, reviews = [], []
     totals = total_matchers(career_totals)
     allow = tuple(a.strip().lower() for a in allow if a and a.strip())
@@ -1524,6 +1696,9 @@ def review(blocks, career_totals=(), serial_comma=False, allow=()):
     first_header = next((b.n for b in marked if b.kind == "header"), None)
     employers = {b.role.get("company", "") for b in marked if b.kind == "role" and b.role}
     employer_words = {w.lower() for e in employers for w in re.findall(r"[\w'&.-]+", e)}
+    titles = Titles([(b.role or {}).get("title", "") for b in marked if b.kind == "role"], record)
+    summary_prose = [b.n for b in marked if is_summary(b.section) and b.kind in ("para", "bullet")]
+    opening = summary_prose[0] if summary_prose else None
     role_bullets = [b for b in marked if b.kind == "bullet" and is_experience(b.section)]
     bullet_text = [b.text for b in role_bullets]
     earlier = [b.text for b in marked if b.kind == "para" and is_experience(b.section)]
@@ -1546,6 +1721,11 @@ def review(blocks, career_totals=(), serial_comma=False, allow=()):
                                                in_summary=is_summary(b.section),
                                                serial_comma=serial_comma, allow=allow):
             add(level, b.n, name, hit, fix)
+        if not (is_education(b.section) or is_certs(b.section) or is_skills(b.section)):
+            for said in title_hits(b.text, titles, employer_words, b.n == opening):
+                add(FAIL, b.n, "title not in the record", said,
+                    "A title is copied from the record, word for word, never read off the duties. "
+                    "Write the title the record states, or say what the work was and name no title.")
         if top:
             if b.n > 1 and b.kind == "para":
                 rating = self_rating(b.text, allow)
@@ -1726,6 +1906,17 @@ def review(blocks, career_totals=(), serial_comma=False, allow=()):
                     add(REVIEW, first_n, "unnamed count", m.group(0),
                         "The sentence counts more than it names. Name them, or drop the count.")
 
+    # --- each role title: every word of it is in the record ---
+    for b in marked:
+        if b.kind != "role" or not b.role:
+            continue
+        missing = titles.missing_words(b.role.get("title", ""))
+        if missing:
+            add(FAIL, b.n, "title word not in the record", ", ".join(missing),
+                f"{role_label(b.role)}: a title is copied from the record. Write it as the record "
+                "states it, or record the candidate's approved form, with the formal title, in the "
+                "rulings file.")
+
     # --- Skills: one line, and each item used in a role ---
     skills = [b for b in marked if is_skills(b.section) and b.kind in ("para", "bullet")]
     if len(skills) > 1:
@@ -1749,14 +1940,44 @@ def split_values(value):
     return [v.strip() for v in re.split(r";|,(?!\d{3}\b)", value) if v.strip()]
 
 
+def load_record(paths):
+    """The text of each evidence file the titles were copied from. A .docx is
+    read as its lines, a JSON source as its role lines and prose, anything else
+    as text."""
+    out = []
+    for path in paths:
+        f = Path(path)
+        try:
+            if f.suffix.lower() == ".docx":
+                out += list(_docx.lines(f))
+            elif f.suffix.lower() == ".json":
+                for b in json.loads(f.read_text(encoding="utf-8")).get("blocks") or []:
+                    out.append(f"{b['title']} | {b.get('start', '')} - {b.get('end', '')}"
+                               if b.get("kind") == "role" and b.get("title")
+                               else (b.get("text") or ""))
+            else:
+                out += f.read_text(encoding="utf-8", errors="ignore").splitlines()
+        except (OSError, ValueError, KeyError) as e:
+            sys.exit(f"Cannot read the record {path}: {e}")
+    return "\n".join(out)
+
+
 def parse_args(argv):
     """(files, options) from the command line."""
-    files, opts = [], {"serial_comma": False, "allow": [], "totals": []}
+    files, opts = [], {"serial_comma": False, "allow": [], "totals": [], "record": []}
     i = 0
     while i < len(argv):
         a = argv[i]
         if a == "--serial-comma":
             opts["serial_comma"] = True
+        elif a.split("=", 1)[0] == "--record":
+            key, eq, value = a.partition("=")
+            if not eq:
+                i += 1
+                if i >= len(argv):
+                    sys.exit(f"{key} needs a value.")
+                value = argv[i]
+            opts["record"].append(value)
         elif a.split("=", 1)[0] in ("--allow", "--totals"):
             key, eq, value = a.partition("=")
             if not eq:
@@ -1781,7 +2002,8 @@ def main():
     if not blocks:
         sys.exit("Nothing to read.")
     fails, reviews = review(blocks, load_totals(args[0]) + opts["totals"],
-                            serial_comma=opts["serial_comma"], allow=opts["allow"])
+                            serial_comma=opts["serial_comma"], allow=opts["allow"],
+                            record=load_record(opts["record"]))
 
     print("=" * 70)
     print("DRAFT REVIEW")
@@ -1808,6 +2030,9 @@ def main():
 
     print("\n" + "=" * 70)
     print(f"{len(fails)} to fix, {len(reviews)} to read again.")
+    if not opts["record"]:
+        print("\nTitles were read against the roles on this page. --record <evidence file>")
+        print("reads them against the record they were copied from.")
     print("Beside each finding: the source it rests on (references/sources.md), or")
     print("\"judgment\" for a rule no source tests yet.")
     print("No script sees whether the candidate claims the level they worked at,")
