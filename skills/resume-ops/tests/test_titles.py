@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Titles: copied from the record wherever a position is named (2.8.4).
+"""Titles: copied from the record wherever a position is named (2.8.5).
 
 The defect in 2.8.3: a page named a role the candidate never held. The record
 ran warehouse associate, Warehouse Lead, then Shift Supervisor, and the summary
@@ -168,10 +168,40 @@ class WhatIsNotATitleClaim(unittest.TestCase):
         said = "Trained 38 associates and 4 shift leads on Manhattan WMS scanners."
         self.assertFalse(titles_flagged(page(said)), said)
 
-    def test_a_bullet_may_name_someone_elses_job(self):
-        """In Experience only the record's own role nouns are read."""
-        self.assertFalse(dr.title_hits("Reported to the plant manager and ran the second shift.",
-                                       dr.Titles([], RECORD)))
+    def test_someone_elses_job_is_left_alone_and_the_verb_decides(self):
+        """Not the determiner: "worked as the operations lead" is the
+        candidate's, "reports to the site supervisor" is their manager's."""
+        t = dr.Titles([], RECORD)
+        for line in ("Runs a second shift and reports to the site supervisor.",
+                     "Reported to the site supervisor and ran the second shift.",
+                     "Briefed the operations lead every Monday on the week's volume.",
+                     "Promoted to shift supervisor in 2022 and now reports to the site director."):
+            self.assertFalse(dr.title_hits(line, t, descriptors=True), line)
+            self.assertFalse(dr.title_hits(line, t), line)
+
+    def test_a_claim_behind_the_is_still_read(self):
+        """2.8.4 skipped any phrase behind a determiner, which let a real claim
+        through: "worked as the operations lead" is a position, not a mention."""
+        for line in ("Worked as the operations lead for Cedarline Freight.",
+                     "Worked as an operations lead for Cedarline Freight.",
+                     "Hired as the receiving lead in 2019."):
+            self.assertTrue(summary_hits(line), line)
+        for line in ("Worked as the warehouse lead for Cedarline Freight.",
+                     "Promoted to shift supervisor at Cedarline Freight in 2022."):
+            self.assertFalse(summary_hits(line), line)
+
+    def test_the_headline_is_the_one_title_that_may_flex(self):
+        """It names what the candidate does now, so it is never read against
+        the record."""
+        blocks = [("para", "Hollis Nakamura"),
+                  ("para", "AI Enablement Leader for Distribution Operations"),
+                  ("para", "Fresno, CA | (559) 555-0148 | hollis.nakamura@example.com")] + page()[2:]
+        self.assertFalse(titles_flagged(blocks))
+        for headline in ("Receiving Lead and Distribution Generalist",
+                         "Operations Supervisor, Distribution"):
+            bl = list(blocks)
+            bl[1] = ("para", headline)
+            self.assertFalse(titles_flagged(bl), headline)
 
     def test_an_adjective_in_front_of_a_real_title_passes(self):
         said = ("Shift supervisor who opened a cross-dock. Worked as a former warehouse lead at "
@@ -309,7 +339,8 @@ class TheRuleIsStated(unittest.TestCase):
         self.assertIn("The candidate's real title, wherever a position is named.", body)
         self.assertIn("never paraphrased, shortened, generalized, or inferred from the duties", body)
         self.assertIn("Every title in Experience is the record's", body)
-        self.assertIn("as a descriptor and not a title", body)
+        self.assertIn("the one role title on the page that may flex to the target", body)
+        self.assertIn("never read against the record", body)
 
     def test_hard_rule_one_says_it(self):
         body = self.read("SKILL.md")

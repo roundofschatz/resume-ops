@@ -1314,11 +1314,13 @@ def contains_name(name, text):
 # word of it belongs to a single title, or it holds one whole title word for
 # word, with a plain adjective in front ("former warehouse lead").
 #
-# Exact titles live in Experience. Everywhere else, the summary and the headline,
-# a role phrase is a descriptor and says what the work was, so it is read only
-# where a word puts it forward as a position the candidate held: "as a warehouse
-# lead", "moved up to receiving lead". "Brand and creative strategist with 16
-# years" describes the work and passes, whatever the formal title was.
+# Exact titles live in Experience. In the summary a role phrase describes the
+# work, so it is read only where a word puts it forward as a position the
+# candidate held: "as the operations lead", "moved up to receiving lead". "Brand
+# and creative strategist with 16 years" describes the work and passes, whatever
+# the formal title was. After "to" the verb says whose role it is: "moved up to"
+# is the candidate's, "reports to" is their manager's. The headline is the one
+# title on the page that may flex to the target, and is never read.
 #
 # The titles come from the roles on the page and, when --record gives one, from
 # every role line in the record. Without a record the page's own roles carry the
@@ -1332,10 +1334,24 @@ TITLE_LINK = _wordset("of for in at on to and &")
 ROLE_INTRO = _wordset("""as to from into
  became becomes become promoted hired named appointed titled retitled
  """)
-ARTICLES = _wordset("a an")
-# A definite determiner points at one particular person's job, not the
-# candidate's own: "reports to the site supervisor", "the technician on nights".
-DEFINITE = _wordset("the its their his her that this")
+# Every determiner is looked past: "worked as the operations lead" is as much a
+# claim as "worked as an operations lead". Whose job it is comes from the verb.
+ARTICLES = _wordset("a an the its their his her our that this")
+# After "to", the verb says whether the role is theirs or somebody else's.
+PROMOTED = _wordset("""move moves moved moving promote promotes promoted rise rises rose risen
+ advance advances advanced step steps stepped elevate elevates elevated name named appoint
+ appointed elect elected grow grew go goes went come came return returned shift shifted
+ """)
+REPORTED = _wordset("""report reports reported reporting answer answers answered answering
+ present presents presented presenting escalate escalates escalated escalating speak speaks
+ spoke speaking talk talks talked hand hands handed send sends sent deliver delivers delivered
+ brief briefs briefed pitch pitches pitched sell sells sold listen listens listened respond
+ responds responded write writes wrote reach reaches reached
+ """)
+# Skipped when walking left from "to" to find its verb.
+PARTICLES = _wordset("""up now then later again directly twice quickly eventually soon
+ internally externally steadily since there back
+ """)
 # A word in front of a role noun that cannot be part of a title.
 NOT_TITLE_WORD = FUNCTION_WORDS | _wordset("""
  became becomes become promoted hired joined named appointed elected make makes making
@@ -1485,36 +1501,75 @@ def title_modifiers(text, pos, titles, drop=()):
     return out, start
 
 
-def role_intro(text, pos):
-    """The word that puts a phrase forward as a position the candidate held, or
-    "". An article between the two is looked past, so "as a warehouse lead"
-    reads the same as "as warehouse lead"."""
+def _words_left(text, pos):
+    """The words before `pos`, nearest first, with every determiner skipped."""
     before = text[:pos]
-    for _ in range(3):
+    while True:
         m = BEFORE_WORD.search(before)
         if not m:
-            return ""
+            return
         w = m.group(1).lower()
-        if w in ARTICLES:
-            before = before[:m.start(1)]
+        before = before[:m.start(1)]
+        if w not in ARTICLES:
+            yield w, m.start(1)
+
+
+def to_is_a_promotion(text, pos):
+    """Whether the "to" at `pos` moves the candidate into a role or points at
+    somebody else's. The verb decides, not the determiner: "moved up to
+    receiving lead" is theirs, "reports to the site supervisor" is their boss's.
+    The nearest verb wins; in a promotion track, where the nearest word is the
+    role before it ("from warehouse associate to receiving lead"), the sentence's
+    own verb decides."""
+    for w, at in _words_left(text, pos):
+        if w in PARTICLES:
             continue
-        return w if w in ROLE_INTRO else ""
+        if w in PROMOTED:
+            return True
+        if w in REPORTED:
+            return False
+        if sentence_initial(text, at):
+            break
+        break
+    start = max((m.end() for m in re.finditer(r"[.!?]\s+", text[:pos])), default=0)
+    return any(w in PROMOTED for w, _ in _words_left(text, pos) if _ >= start)
+
+
+def names_someone_else(text, pos):
+    """True when the phrase at `pos` is somebody else's job, in the summary or
+    in a bullet alike: "reports to the site supervisor", "briefed the operations
+    lead". The verb decides, never the determiner."""
+    for w, at in _words_left(text, pos):
+        if w in PARTICLES:
+            continue
+        if w in REPORTED:
+            return True
+        if w not in ROLE_INTRO and w not in FUNCTION_WORDS:
+            return False
+        for verb, _ in _words_left(text, at):      # the verb that governs it
+            if verb in PARTICLES:
+                continue
+            return verb in REPORTED
+        return False
+    return False
+
+
+def role_intro(text, pos):
+    """The word that puts a phrase forward as a position the candidate held, or
+    "". Determiners are looked past, so "as the operations lead" reads the same
+    as "as an operations lead"."""
+    for w, at in _words_left(text, pos):
+        if w not in ROLE_INTRO:
+            return ""
+        return w if w != "to" or to_is_a_promotion(text, at) else ""
     return ""
-
-
-def someone_elses(text, pos):
-    """True when a definite determiner sits in front of a role phrase, which
-    names one particular person's job rather than claiming it: "reports to the
-    site supervisor" is not a title the candidate held."""
-    m = BEFORE_WORD.search(text[:pos])
-    return bool(m) and m.group(1).lower() in DEFINITE
 
 
 def title_hits(text, titles, drop=(), descriptors=False):
     """Role phrases on the page that no title of the candidate's holds. A bare
-    role noun is a description and passes. With `descriptors` the line is
-    descriptor territory (the summary, the headline), so a phrase is read only
-    where a word puts it forward as a position the candidate held."""
+    role noun is a description and passes. With `descriptors` the line is the
+    summary, where the prose describes the work, so a phrase is read only where
+    a word puts it forward as a position the candidate held."""
     t = plain(text)
     nouns = titles.nouns()
     if not nouns and not descriptors:
@@ -1530,7 +1585,7 @@ def title_hits(text, titles, drop=(), descriptors=False):
         if noun not in nouns and not (descriptors and _docx.looks_like_title(noun)):
             continue
         mods, start = title_modifiers(t, m.start(), titles, drop)
-        if not mods or someone_elses(t, start):
+        if not mods or names_someone_else(t, start):
             continue
         if descriptors and not role_intro(t, start):
             continue
@@ -1799,9 +1854,11 @@ def review(blocks, career_totals=(), serial_comma=False, allow=(), record=""):
                                                in_summary=is_summary(b.section),
                                                serial_comma=serial_comma, allow=allow):
             add(level, b.n, name, hit, fix)
-        if not (is_education(b.section) or is_certs(b.section) or is_skills(b.section)):
-            # Exact titles live in Experience. The summary and the headline are
-            # descriptor territory, read only where a word names a position.
+        if not (top or is_education(b.section) or is_certs(b.section) or is_skills(b.section)):
+            # Exact titles live in Experience. The summary is read only where a
+            # word names a position. The headline is the one title on the page
+            # that may flex to the target, so it is not read at all
+            # (references/document.md, Contact block).
             for said in title_hits(b.text, titles, employer_words,
                                    descriptors=not is_experience(b.section)):
                 add(FAIL, b.n, "title not in the record", said,

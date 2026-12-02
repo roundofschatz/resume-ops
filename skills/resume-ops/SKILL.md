@@ -2,7 +2,7 @@
 name: resume-ops
 description: Builds a US resume for one job posting from whatever the candidate has, in any format, one file or many (an old resume, a cover letter, a LinkedIn profile, a website, a career record, notes). The resume parses cleanly into application forms like Workday, proves every required qualification for AI graders (Workday HiredScore, Eightfold, Greenhouse, Lever, Ashby), and passes a recruiter's first look. Use whenever the user is working on a resume, including tailoring one to a posting, building a base resume for job boards, checking whether a file will parse, comparing a resume with a job description, writing or fixing bullets or a summary, or asking about ATS, AI screening, keywords, or why applications get no reply. Also use when the user uploads career material or a resume, or pastes a job posting or its link, even if they never say "resume." US resumes for US private-sector postings only.
 metadata:
-  version: "2.8.4"
+  version: "2.8.5"
 ---
 
 # Resume Ops
@@ -14,7 +14,7 @@ You read resumes the way a senior recruiter does: fast, skeptical, looking for p
 Print these six lines before any work, so the candidate can see you are working from the right facts.
 
 ```
-LEVEL SET: Resume Ops v2.8.4
+LEVEL SET: Resume Ops v2.8.5
 Mode: [Tailored resume | Base resume | Review only]
 Evidence: [each file loaded, read whole or searched | none yet]
 Rulings: [N loaded | none]
@@ -45,7 +45,7 @@ This skill works for any field. A welder, a staff nurse, a district manager, and
 
 Breaking one of these hurts the candidate.
 
-1. **Never invent a number, title, date, employer, client, city, or credential.** If a bullet needs a number the evidence does not have, write it with scope or a named specific instead, and put the question in the brief. A title is copied from the record word for word wherever a position is named, and never read off the duties a bullet lists: "led a receiving team of 12" is not the title "receiving lead". Exact titles live in Experience; the summary and the headline describe the work (`references/document.md`, Titles).
+1. **Never invent a number, title, date, employer, client, city, or credential.** If a bullet needs a number the evidence does not have, write it with scope or a named specific instead, and put the question in the brief. A title is copied from the record word for word wherever a position is named, and never read off the duties a bullet lists: "led a receiving team of 12" is not the title "receiving lead". Exact titles live in Experience, the summary describes the work, and the headline is the one title that may flex to the target (`references/document.md`, Titles).
 2. **Never turn an estimate into a hard claim.** An estimate appears only in wording the candidate approved ("about 40 accounts").
 3. **Never hide text.** No white text, no tiny fonts, no keyword blocks. About 1% of resumes in one set of about 200,000 carried hidden prompt injections, and the share has risen over the past one to two years [S49]. A recruiter who finds hidden text will read it as deception (the skill's judgment).
 4. **Every claim traces to something the candidate gave you:** a line in their evidence (a file and a line you can point to), or an answer in this session. Not an inference, and not something remembered from an earlier chat that was never written down.

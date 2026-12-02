@@ -2,6 +2,15 @@
 
 Every change to a rule bumps the version and adds a line here, the same day. A version number covers one state of the rules, never two.
 
+## 2.8.5 (2026-12-02)
+
+Two rules from 2.8.4 were wrong, both caught by the owner reading them the same day.
+
+- **Whose job a title is comes from the verb, never from "the".** 2.8.4 skipped any role phrase behind a determiner, on the reasoning that "the" points at one particular person. It does not: "worked as the operations lead for Cedarline Freight" is the candidate's own job, and 2.8.4 let it through unread. Determiners are now looked past, and the verb decides. "Worked as", "hired as", "promoted to" and "moved up to" name the candidate's position, so the record is read. "Reports to", "briefed" and "presented to" name somebody else's, so the phrase is left alone. In a promotion track, where the nearest word is the role before it ("from warehouse associate to receiving lead"), the sentence's own verb decides. This holds in a bullet as well as in the summary: a line may say who the candidate reported to.
+- **The headline is a role title, and it is the one that may flex.** 2.8.4 called it a description that must not look like a title the candidate never held, which is backwards. Every other title on the page is the record's, as held; the headline names what the candidate does now, in the market's words, which is either a generalization of the capability they work at today ("AI Enablement Leader") or the posting's own title language where that is honest. So it is never read against the record. What it may not do is claim a level or a scope the candidate has not reached (`references/document.md`, Contact block).
+
+Nothing else changes. The summary still reads a phrase only where a word puts it forward as a position, Experience still holds every title to the record, and the Skills line stays between the Summary and Experience.
+
 ## 2.8.4 (2026-12-02)
 
 Found by running 2.8.3 against a real candidate's own files, which is where the title check met a record it could not read and a summary written the way people write summaries.
