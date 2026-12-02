@@ -171,11 +171,14 @@ class ParseCheck(unittest.TestCase):
     # -- roles
 
     def test_role_without_city_and_state_warns(self):
-        bl = BLOCKS[:6] + [
+        # by marker, not by index: the section order is the candidate's call
+        head = BLOCKS.index({"kind": "header", "text": "Experience"}) + 1
+        tail = BLOCKS.index({"kind": "header", "text": "Education"})
+        bl = BLOCKS[:head] + [
             {"kind": "para", "text": "Brightline Tool"},
             {"kind": "para", "text": f"Maintenance Supervisor | Mar 2018 {EN} Present"},
             {"kind": "bullet", "text": "Trained 6 technicians on the new hydraulics procedure."},
-        ] + BLOCKS[12:]
+        ] + BLOCKS[tail:]
         code, out = run("parse_check.py", self.written(bl))
         self.assertEqual(code, 0, out)
         self.assertIn("[WARN] The job \"Brightline Tool\" has no \"City, ST\"", out)

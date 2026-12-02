@@ -1314,6 +1314,12 @@ def contains_name(name, text):
 # word of it belongs to a single title, or it holds one whole title word for
 # word, with a plain adjective in front ("former warehouse lead").
 #
+# Exact titles live in Experience. Everywhere else, the summary and the headline,
+# a role phrase is a descriptor and says what the work was, so it is read only
+# where a word puts it forward as a position the candidate held: "as a warehouse
+# lead", "moved up to receiving lead". "Brand and creative strategist with 16
+# years" describes the work and passes, whatever the formal title was.
+#
 # The titles come from the roles on the page and, when --record gives one, from
 # every role line in the record. Without a record the page's own roles carry the
 # check: the title line is copied from the record, and profile_check.py reads it
@@ -1322,6 +1328,14 @@ def contains_name(name, text):
 TITLE_WORD = re.compile(r"[A-Za-z][A-Za-z'&.-]*")
 TITLE_QUALIFIER = re.compile(r"[,(/|]")    # "Shift Supervisor, Distribution Center"
 TITLE_LINK = _wordset("of for in at on to and &")
+# Words that put the phrase after them forward as a position, not a description.
+ROLE_INTRO = _wordset("""as to from into
+ became becomes become promoted hired named appointed titled retitled
+ """)
+ARTICLES = _wordset("a an")
+# A definite determiner points at one particular person's job, not the
+# candidate's own: "reports to the site supervisor", "the technician on nights".
+DEFINITE = _wordset("the its their his her that this")
 # A word in front of a role noun that cannot be part of a title.
 NOT_TITLE_WORD = FUNCTION_WORDS | _wordset("""
  became becomes become promoted hired joined named appointed elected make makes making
@@ -1354,17 +1368,52 @@ def title_noun(words):
     return words[-1] if words else ""
 
 
+TABLE_ROW = re.compile(r"^\|(.+)\|$")
+DIVIDER = set("-: ")
+ASIDE = re.compile(r"\s*\([^()]*\)\s*$")        # "Communication Strategist (an internship)"
+NO_LOWER = re.compile(r"^[^a-z]+$")                # "CINCYTECH-2009-PORTFOLIO-ARC"
+
+
+def table_titles(line):
+    """The title cells of a record row written as a pipe table, where the dates
+    may come first and the title sits in no fixed column:
+
+        | 2009 - 2010 | CincyTech | Communication Strategist (an internship) |
+
+    A cell is a title when it reads as one (`_docx.looks_like_title`, the same
+    test that settles a two-line entry), which leaves out a date, a place, a
+    company and an id. A trailing aside comes off. Every cell that reads as a
+    title is kept: an extra one only widens the titles the page may use, where a
+    missed one would fail a true title."""
+    m = TABLE_ROW.match(line)
+    if not m:
+        return []
+    cells = [c.strip() for c in m.group(1).split("|")]
+    if len(cells) < 2 or all(set(c) <= DIVIDER for c in cells):
+        return []
+    out = []
+    for cell in cells:
+        cell = ASIDE.sub("", cell).strip()
+        if cell and not NO_LOWER.match(cell) and _docx.looks_like_title(cell):
+            out.append(cell)
+    return out
+
+
 def record_roles(text):
-    """Every title on a role line in the record: "Warehouse Lead | May 2018 to
-    Dec 2021". A record written another way gives none, and the page's own roles
-    carry the check."""
+    """Every title the record states, from either shape it writes a role in: a
+    role line, "Warehouse Lead | May 2018 to Dec 2021", or a pipe-table row with
+    the dates in a cell of their own. A record written another way gives none,
+    and `main` says so rather than letting the page stand in silently."""
     out = []
     for line in text.splitlines():
-        m = DATES_LINE.match(line.strip())
+        line = line.strip()
+        m = DATES_LINE.match(line)
         if m:
             left = m.group("left").strip()
             if not PLACE_LINE.match(left):
                 out.append(left)
+            continue
+        out += table_titles(line)
     return out
 
 
@@ -1436,23 +1485,54 @@ def title_modifiers(text, pos, titles, drop=()):
     return out, start
 
 
-def title_hits(text, titles, drop=(), opening=False):
+def role_intro(text, pos):
+    """The word that puts a phrase forward as a position the candidate held, or
+    "". An article between the two is looked past, so "as a warehouse lead"
+    reads the same as "as warehouse lead"."""
+    before = text[:pos]
+    for _ in range(3):
+        m = BEFORE_WORD.search(before)
+        if not m:
+            return ""
+        w = m.group(1).lower()
+        if w in ARTICLES:
+            before = before[:m.start(1)]
+            continue
+        return w if w in ROLE_INTRO else ""
+    return ""
+
+
+def someone_elses(text, pos):
+    """True when a definite determiner sits in front of a role phrase, which
+    names one particular person's job rather than claiming it: "reports to the
+    site supervisor" is not a title the candidate held."""
+    m = BEFORE_WORD.search(text[:pos])
+    return bool(m) and m.group(1).lower() in DEFINITE
+
+
+def title_hits(text, titles, drop=(), descriptors=False):
     """Role phrases on the page that no title of the candidate's holds. A bare
-    role noun is a description and passes. The summary's opening phrase carries
-    the posting's title language by rule (references/writing.md, The summary),
-    so it is left alone."""
+    role noun is a description and passes. With `descriptors` the line is
+    descriptor territory (the summary, the headline), so a phrase is read only
+    where a word puts it forward as a position the candidate held."""
     t = plain(text)
     nouns = titles.nouns()
-    if not nouns:
+    if not nouns and not descriptors:
         return []
-    first = next((m.start() for m in TITLE_WORD.finditer(t)), -1)
     hits, seen = [], set()
     for m in TITLE_WORD.finditer(t):
         noun = m.group(0).lower()
-        if noun not in nouns:
+        # In Experience only the record's own role nouns are read, so a bullet
+        # may name someone else's job ("reported to the plant manager"). In
+        # descriptor territory a position is claimed outright, so any role word
+        # counts: "moved up to receiving lead" is a title the record has to
+        # hold, whether or not another role of theirs ends on "lead".
+        if noun not in nouns and not (descriptors and _docx.looks_like_title(noun)):
             continue
         mods, start = title_modifiers(t, m.start(), titles, drop)
-        if not mods or (opening and start <= first):
+        if not mods or someone_elses(t, start):
+            continue
+        if descriptors and not role_intro(t, start):
             continue
         phrase = mods + [noun]
         said = " ".join(phrase)
@@ -1697,8 +1777,6 @@ def review(blocks, career_totals=(), serial_comma=False, allow=(), record=""):
     employers = {b.role.get("company", "") for b in marked if b.kind == "role" and b.role}
     employer_words = {w.lower() for e in employers for w in re.findall(r"[\w'&.-]+", e)}
     titles = Titles([(b.role or {}).get("title", "") for b in marked if b.kind == "role"], record)
-    summary_prose = [b.n for b in marked if is_summary(b.section) and b.kind in ("para", "bullet")]
-    opening = summary_prose[0] if summary_prose else None
     role_bullets = [b for b in marked if b.kind == "bullet" and is_experience(b.section)]
     bullet_text = [b.text for b in role_bullets]
     earlier = [b.text for b in marked if b.kind == "para" and is_experience(b.section)]
@@ -1722,10 +1800,13 @@ def review(blocks, career_totals=(), serial_comma=False, allow=(), record=""):
                                                serial_comma=serial_comma, allow=allow):
             add(level, b.n, name, hit, fix)
         if not (is_education(b.section) or is_certs(b.section) or is_skills(b.section)):
-            for said in title_hits(b.text, titles, employer_words, b.n == opening):
+            # Exact titles live in Experience. The summary and the headline are
+            # descriptor territory, read only where a word names a position.
+            for said in title_hits(b.text, titles, employer_words,
+                                   descriptors=not is_experience(b.section)):
                 add(FAIL, b.n, "title not in the record", said,
                     "A title is copied from the record, word for word, never read off the duties. "
-                    "Write the title the record states, or say what the work was and name no title.")
+                    "Write the title the record states, or describe the work and name no position.")
         if top:
             if b.n > 1 and b.kind == "para":
                 rating = self_rating(b.text, allow)
@@ -1994,6 +2075,24 @@ def parse_args(argv):
     return files, opts
 
 
+def titles_read_from(paths, record):
+    """What the title check read the page's titles against, said before any
+    finding. A record the script cannot parse fell back to the page in silence
+    through 2.8.3, so every title finding pointed at the wrong thing."""
+    if not paths:
+        return ["Titles: read against the roles on this page. --record <file> reads them",
+                "against the record they were copied from."]
+    found = record_roles(record)
+    if found:
+        return [f"Titles: read against the record, which holds {len(found)}: "
+                + ", ".join(found) + "."]
+    return ["Titles: THE RECORD GAVE NO TITLES, so they were read against the roles on this",
+            "page instead. Every title finding below is measured against the page, not",
+            "the record. Check that --record points at the file that holds the work",
+            "history, and that each role there is a \"Title | dates\" line or a table row",
+            "with a title cell."]
+
+
 def main():
     args, opts = parse_args(sys.argv[1:])
     if len(args) != 1:
@@ -2001,13 +2100,16 @@ def main():
     blocks = load(args[0])
     if not blocks:
         sys.exit("Nothing to read.")
+    record = load_record(opts["record"])
     fails, reviews = review(blocks, load_totals(args[0]) + opts["totals"],
                             serial_comma=opts["serial_comma"], allow=opts["allow"],
-                            record=load_record(opts["record"]))
+                            record=record)
 
     print("=" * 70)
     print("DRAFT REVIEW")
     print("=" * 70)
+    for line in titles_read_from(opts["record"], record):
+        print(line)
     if fails:
         print("\nFAIL: settled rules broken. Fix these.")
         print("-" * 70)
@@ -2030,9 +2132,6 @@ def main():
 
     print("\n" + "=" * 70)
     print(f"{len(fails)} to fix, {len(reviews)} to read again.")
-    if not opts["record"]:
-        print("\nTitles were read against the roles on this page. --record <evidence file>")
-        print("reads them against the record they were copied from.")
     print("Beside each finding: the source it rests on (references/sources.md), or")
     print("\"judgment\" for a rule no source tests yet.")
     print("No script sees whether the candidate claims the level they worked at,")

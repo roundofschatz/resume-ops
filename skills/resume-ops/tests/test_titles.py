@@ -1,14 +1,19 @@
 #!/usr/bin/env python3
-"""A title is copied from the record, never paraphrased (2.8.3).
+"""Titles: copied from the record wherever a position is named (2.8.4).
 
-The defect: a page named a role the candidate never held. The record ran
-warehouse associate, Warehouse Lead, then Shift Supervisor, and the summary
+The defect in 2.8.3: a page named a role the candidate never held. The record
+ran warehouse associate, Warehouse Lead, then Shift Supervisor, and the summary
 called the middle role a "receiving lead", read off the bullet "led a receiving
 team of 12". An invented title is a factual misstatement on a document the
 candidate sends, and a background check returns the formal title [S81, S83].
 
-These tests fail if the rule leaves the instructions, or if the check stops
-catching a title the candidate's roles do not hold.
+2.8.4 settles where the rule bites. Exact titles live in Experience. The summary
+and the headline describe the work, so a role phrase there is a descriptor and
+passes whatever the formal title was; it fails only where a word puts it forward
+as a position ("as a warehouse lead", "moved up to receiving lead").
+
+These tests fail if the rule leaves the instructions, if a descriptor starts
+failing, or if the check stops catching a position the record does not hold.
 """
 import json
 import re
@@ -46,8 +51,16 @@ CERTIFICATIONS
 Forklift Operator, sit-down and reach truck, 2017
 """
 
-# The summary line under test, and the page it sits on. The title line carries
-# the parser-safe form of the record's title, with the same words reordered.
+# Tamsin Okonkwo's record, written as a register: a pipe table with the dates
+# first, the title in no fixed column, and an id cell that is not a title.
+TABLE_RECORD = """# Capabilities register
+
+| Dates | Firm | Role | Place | Reference |
+|---|---|---|---|---|
+| 2009 - 2010 | CincyTech | Communication Strategist (an internship) | Cincinnati | CT-2009-ARC |
+| 2014 - 2021 | Alterra | Director of Creative Strategy | Chicago | ALT-2014-ARC |
+"""
+
 BAD = ("Operations supervisor who opened a new cross-dock and brought it to 97% on-time shipping in "
        "five months. Moved up at Cedarline Freight from warehouse associate to receiving lead to "
        "supervisor of a 32-person second shift.")
@@ -81,8 +94,13 @@ def titles_flagged(blocks, record=RECORD):
     return [(name, hit) for _n, name, hit, _fix in fails if name.startswith("title")]
 
 
-class ATitleReadOffTheDuties(unittest.TestCase):
-    def test_it_fails(self):
+def summary_hits(line, record=RECORD):
+    """The title findings on one summary line, which is descriptor territory."""
+    return dr.title_hits(line, dr.Titles([], record), descriptors=True)
+
+
+class APositionTheRecordDoesNotHold(unittest.TestCase):
+    def test_a_title_read_off_the_duties_fails(self):
         self.assertEqual(titles_flagged(page(BAD)),
                          [("title not in the record", "receiving lead")])
 
@@ -95,9 +113,48 @@ class ATitleReadOffTheDuties(unittest.TestCase):
         self.assertFalse(titles_flagged(page(GOOD)))
         self.assertFalse(titles_flagged(page(GOOD), record=""))
 
+    def test_a_named_position_is_read_whatever_else_the_record_holds(self):
+        """A role word counts in the summary even when no title of theirs ends
+        on it, or "receiving lead" would pass for anyone with no Lead role."""
+        self.assertEqual(summary_hits("Moved up to receiving lead after two years.", TABLE_RECORD),
+                         ["receiving lead"])
+
+    def test_the_intro_words(self):
+        for line in ("Worked as a brand strategist at Alterra.",
+                     "Promoted to creative strategist in 2016.",
+                     "Went from brand strategist to group planner in 2016."):
+            self.assertTrue(summary_hits(line, TABLE_RECORD), line)
+
     def test_the_finding_names_its_source(self):
         self.assertEqual(dr.basis("title not in the record"), "[S81, S83]")
         self.assertEqual(dr.basis("title word not in the record"), "[S81, S83]")
+
+
+class TheSummaryIsDescriptorTerritory(unittest.TestCase):
+    """The owner's own lines. A descriptor says what the work was, whatever the
+    formal title was, so these pass."""
+
+    def test_a_descriptor_passes_though_the_formal_title_differs(self):
+        line = ("Brand and creative strategist with 16 years building brands from customer research "
+                "for SC Johnson, P&G, Marriott, Disney, and Alterra.")
+        self.assertFalse(summary_hits(line, TABLE_RECORD), line)
+
+    def test_a_descriptor_for_work_in_no_title_passes(self):
+        line = ("AI enablement leader who has spent the last decade teaching teams and clients new "
+                "ways to work.")
+        self.assertFalse(summary_hits(line, TABLE_RECORD), line)
+
+    def test_a_descriptor_after_a_conjunction_passes(self):
+        for line in ("Marketing leader and brand strategist with 16 years in consumer goods.",
+                     "Creative strategy leader for consumer brands.",
+                     "Communication strategist who built the research practice."):
+            self.assertFalse(summary_hits(line, TABLE_RECORD), line)
+
+    def test_the_posting_title_language_passes_anywhere_in_the_summary(self):
+        """2.8.3 exempted the opening phrase only. The ruling needs no exemption."""
+        line = ("Shift supervisor who opened a cross-dock in 2022. Operations supervisor at "
+                "Cedarline Freight on second shift.")
+        self.assertFalse(titles_flagged(page(line)), line)
 
 
 class WhatIsNotATitleClaim(unittest.TestCase):
@@ -111,36 +168,36 @@ class WhatIsNotATitleClaim(unittest.TestCase):
         said = "Trained 38 associates and 4 shift leads on Manhattan WMS scanners."
         self.assertFalse(titles_flagged(page(said)), said)
 
+    def test_a_bullet_may_name_someone_elses_job(self):
+        """In Experience only the record's own role nouns are read."""
+        self.assertFalse(dr.title_hits("Reported to the plant manager and ran the second shift.",
+                                       dr.Titles([], RECORD)))
+
     def test_an_adjective_in_front_of_a_real_title_passes(self):
-        said = ("Shift supervisor who opened a cross-dock. Former warehouse lead at Cedarline "
-                "Freight, where the receiving team ran 11 associates.")
+        said = ("Shift supervisor who opened a cross-dock. Worked as a former warehouse lead at "
+                "Cedarline Freight, where the receiving team ran 11 associates.")
         self.assertFalse(titles_flagged(page(said)), said)
 
     def test_a_shorter_form_of_the_same_title_passes(self):
-        """"Shift supervisor" uses only words the record's title holds."""
-        said = ("Operations supervisor on second shift. Shift supervisor at Cedarline Freight since "
-                "2022, after three years as a warehouse lead.")
-        self.assertFalse(titles_flagged(page(said)), said)
+        """"shift supervisor" uses only words the record's title holds."""
+        self.assertFalse(summary_hits("Promoted to shift supervisor at Cedarline Freight in 2022."))
 
     def test_certifications_are_not_titles(self):
         """"Forklift Operator" is a card, not a job."""
         self.assertFalse(titles_flagged(page(GOOD, certs=True)))
 
 
-class ThePostingsTitleLanguage(unittest.TestCase):
-    def test_it_opens_the_summary(self):
-        """The opening phrase is the posting's words by rule, so it is left alone."""
-        said = "Operations supervisor who runs a second shift and opened a cross-dock in 2022."
-        self.assertFalse(titles_flagged(page(said)), said)
+class ExperienceStaysStrict(unittest.TestCase):
+    def test_the_earlier_career_line_is_experience(self):
+        """That line is work history, so it needs no intro word to be read."""
+        titles = dr.Titles([], RECORD)
+        self.assertEqual(
+            dr.title_hits("Earlier career: Receiving Lead at Cedarline Freight, 2014 to 2016.",
+                          titles), ["receiving lead"])
+        self.assertFalse(
+            dr.title_hits("Earlier career: Warehouse Associate at Cedarline Freight, 2016 to 2018.",
+                          titles))
 
-    def test_it_reaches_no_other_line(self):
-        said = ("Shift supervisor who opened a cross-dock in 2022. Operations supervisor at "
-                "Cedarline Freight on second shift.")
-        self.assertEqual(titles_flagged(page(said)),
-                         [("title not in the record", "operations supervisor")])
-
-
-class TheTitleLineAgainstTheRecord(unittest.TestCase):
     def test_the_parser_safe_reorder_passes(self):
         """The same words, moved in front, with no punctuation [L01]."""
         self.assertFalse(titles_flagged(page(GOOD, "Distribution Center Shift Supervisor")))
@@ -149,13 +206,29 @@ class TheTitleLineAgainstTheRecord(unittest.TestCase):
         flagged = titles_flagged(page(GOOD, "Distribution Center Operations Manager"))
         self.assertEqual(flagged, [("title word not in the record", "Operations, Manager")])
 
-    def test_it_needs_a_record(self):
-        """With no record there is nothing to read the title line against."""
+    def test_the_title_line_check_needs_a_record(self):
         self.assertFalse(titles_flagged(page(GOOD, "Distribution Center Operations Manager"),
                                         record=""))
 
 
-class TitleParts(unittest.TestCase):
+class ReadingTheRecord(unittest.TestCase):
+    def test_a_role_line_record(self):
+        self.assertEqual(dr.record_roles(RECORD),
+                         ["Shift Supervisor, Distribution Center", "Warehouse Lead",
+                          "Warehouse Associate"])
+
+    def test_a_pipe_table_record_with_the_dates_first(self):
+        """The title sits in no fixed column, and a date, a place and an id cell
+        are not titles. A trailing aside comes off."""
+        self.assertEqual(dr.record_roles(TABLE_RECORD),
+                         ["Communication Strategist", "Director of Creative Strategy"])
+
+    def test_a_table_row_with_no_title_gives_none(self):
+        for row in ("| 2009 - 2010 | CincyTech | Cincinnati | CT-2009-ARC |",
+                    "|---|---|---|",
+                    "| Dates | Firm | Place |"):
+            self.assertEqual(dr.table_titles(row), [], row)
+
     def test_a_title_turns_on_its_noun(self):
         for title, noun in (("Warehouse Lead", "lead"),
                             ("Shift Supervisor, Distribution Center", "supervisor"),
@@ -165,10 +238,38 @@ class TitleParts(unittest.TestCase):
                             ("Controller", "controller")):
             self.assertEqual(dr.title_noun(dr.title_words(title)[0]), noun, title)
 
-    def test_the_record_gives_up_its_role_lines(self):
-        self.assertEqual(dr.record_roles(RECORD),
-                         ["Shift Supervisor, Distribution Center", "Warehouse Lead",
-                          "Warehouse Associate"])
+
+class TheReportSaysWhatItRead(unittest.TestCase):
+    """A record it cannot parse fell back to the page in silence through 2.8.3,
+    so every title finding pointed at the wrong thing."""
+
+    def setUp(self):
+        self.dir = Path(tempfile.mkdtemp())
+
+    def written(self, name, text):
+        f = self.dir / name
+        f.write_text(text, encoding="utf-8")
+        return f
+
+    def test_no_record(self):
+        said = " ".join(dr.titles_read_from([], ""))
+        self.assertIn("read against the roles on this page", said)
+
+    def test_a_record_it_read(self):
+        said = " ".join(dr.titles_read_from(["r.md"], TABLE_RECORD))
+        self.assertIn("read against the record", said)
+        self.assertIn("Director of Creative Strategy", said)
+
+    def test_a_record_it_could_not_read_says_so(self):
+        said = " ".join(dr.titles_read_from(["notes.md"], "Notes with no work history at all.\n"))
+        self.assertIn("THE RECORD GAVE NO TITLES", said)
+        self.assertIn("read against the roles on this", said)
+
+    def test_the_record_loads_from_a_file(self):
+        f = self.written("register.md", TABLE_RECORD)
+        self.assertEqual(dr.record_roles(dr.load_record([f])),
+                         ["Communication Strategist", "Director of Creative Strategy"])
+        self.assertEqual(dr.parse_args(["r.json", "--record", str(f)])[1]["record"], [str(f)])
 
 
 class TheFixturePage(unittest.TestCase):
@@ -181,15 +282,6 @@ class TheFixturePage(unittest.TestCase):
         """BLOCKS is a correct page: a check that fires on it is wrong."""
         self.assertFalse(titles_flagged(dr.load(self.json), record=""))
 
-    def test_it_reads_the_record_from_a_file(self):
-        record = self.dir / "career-record.txt"
-        record.write_text(RECORD, encoding="utf-8")
-        self.assertEqual(dr.record_roles(dr.load_record([record])),
-                         ["Shift Supervisor, Distribution Center", "Warehouse Lead",
-                          "Warehouse Associate"])
-        self.assertEqual(dr.parse_args(["r.json", "--record", str(record)])[1]["record"],
-                         [str(record)])
-
 
 class TheRuleIsStated(unittest.TestCase):
     def read(self, name):
@@ -198,31 +290,71 @@ class TheRuleIsStated(unittest.TestCase):
     def test_the_summary_rules_say_it(self):
         body = re.search(r"^## The summary\s*$(.*?)(?=^## )", self.read("references/writing.md"),
                          re.M | re.S).group(1)
-        for needed in ("A title is copied, never paraphrased",
-                       "the title the record states, word for word",
+        for needed in ("The summary is descriptor territory",
+                       "The exact titles live in Experience",
+                       "take the shape of a job title for a role the candidate did not hold",
+                       "puts the phrase forward as a position",
                        "read off",
-                       "A role noun on its own describes the work and claims no title",
-                       "It opens the summary and reaches no other line on the page",
+                       "A role noun on its own still describes the work",
                        "it names each role in the record's words"):
             self.assertIn(needed, body, needed)
 
-    def test_the_document_rules_say_it_holds_everywhere(self):
+    def test_the_opening_phrase_exemption_is_gone(self):
+        body = self.read("references/writing.md")
+        self.assertNotIn("reaches no other line on the page", body)
+        self.assertNotIn("A title is copied, never paraphrased", body)
+
+    def test_the_document_rules_place_titles_in_experience(self):
         body = self.read("references/document.md")
-        self.assertIn("The candidate's real title, everywhere it appears.", body)
+        self.assertIn("The candidate's real title, wherever a position is named.", body)
         self.assertIn("never paraphrased, shortened, generalized, or inferred from the duties", body)
+        self.assertIn("Every title in Experience is the record's", body)
+        self.assertIn("as a descriptor and not a title", body)
 
     def test_hard_rule_one_says_it(self):
         body = self.read("SKILL.md")
-        self.assertIn("A title is copied from the record word for word, everywhere it reaches the "
-                      "page", body)
+        self.assertIn("A title is copied from the record word for word wherever a position is named",
+                      body)
         self.assertIn("--record", body)
 
     def test_the_latitude_is_closed(self):
-        """The two rules that let a title be paraphrased now except it."""
+        """The two rules that let a title be paraphrased now except a position."""
         body = self.read("references/writing.md")
-        self.assertIn("A job title inside the sentence is the exception: it is copied as it stands",
+        self.assertIn("A position named in the sentence is the exception", body)
+        self.assertIn("A position the candidate held is the one thing never said in simpler form",
                       body)
-        self.assertIn("A title is the one thing never said in simpler form", body)
+
+
+class SkillsSitsUnderTheSummary(unittest.TestCase):
+    def read(self, name):
+        return (ROOT / name).read_text(encoding="utf-8")
+
+    def test_the_order_is_stated(self):
+        body = self.read("references/document.md")
+        order = re.search(r"^## Sections and order\s*$(.*?)(?=^One resume)", body,
+                          re.M | re.S).group(1)
+        heads = re.findall(r"^\d+\. (\w+)", order, re.M)
+        self.assertEqual(heads, ["Contact", "Summary", "Skills", "Experience", "Education",
+                                 "Certifications"])
+        self.assertIn("**Summary, Skills, Experience, Education, Certifications,**", body)
+        self.assertIn("Skills under the Summary, one line.", body)
+        self.assertNotIn("Skills last, one line.", body)
+
+    def test_the_reason_and_its_cost_are_both_written_down(self):
+        body = self.read("references/document.md")
+        self.assertIn("No source tests top against bottom,", body)
+        self.assertIn("a recruiter never reaches it", body)
+        self.assertIn("four lines of page one at the build's default type", body)
+
+    def test_L05_still_holds(self):
+        """Moving the block does not credit a skill that sits only in it."""
+        body = self.read("references/document.md")
+        self.assertIn("the proof stays in the bullets", body)
+        self.assertIn("[L05]", self.read("references/readers.md"))
+
+    def test_the_fixture_page_is_in_that_order(self):
+        heads = [b["text"] for b in BLOCKS if b["kind"] == "header"]
+        self.assertEqual(heads, ["Summary", "Skills", "Experience", "Education"])
 
 
 if __name__ == "__main__":

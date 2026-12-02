@@ -6,19 +6,19 @@ What goes on the page, in what order, in what shape. How each line is written is
 
 1. Contact block (name, optional headline, contact line)
 2. Summary
-3. Experience
-4. Education
-5. Certifications (only if the candidate has any)
-6. Skills (one line, whenever the candidate has concrete tools, software, methods, or languages to list)
+3. Skills (one line, whenever the candidate has concrete tools, software, methods, or languages to list)
+4. Experience
+5. Education
+6. Certifications (only if the candidate has any)
 
 One resume, every reader. This outline is the one that serves parsers, AI graders, recruiters, and hiring managers at once, and the evidence behind each choice is below.
 
 - **Experience before Education** for anyone more than about a year out of school. The alumni and MBA guides lead with experience [S62, S68]. Textkernel needs both sections to exist and treats a missing one as fatal [S44]; no parser documents a required order. The one outcome dataset found no reliable difference between the two orders [S98].
 - **No Accomplishments, Highlights, or Key Achievements section.** Textkernel files such a section as a flat list outside the jobs, with no employer and no dates [S93]; skills get their dates from the job they sit in [S92, S94]; Workday's form has no field for them [S02]; and graders that weigh recency or check evidence per qualification need the claim tied to a job [S11, S05, S25]. Each achievement goes in the bullet of the job that produced it. The case for a separate section is editorial opinion [S97].
-- **Skills last, one line.** The guides that place skills put them at the end: Harvard's template ends with skills and interests, and Yale and Kellogg end with an Additional section [S66, S63, S68]. The first look goes to titles, employers, and dates [S52]. No source tests top against bottom. The line holds the posting's exact terms for search [S20, S24] and minor tools; the proof stays in the bullets (Skills, below).
+- **Skills under the Summary, one line.** The guides that place skills put them at the end: Harvard's template ends with skills and interests, and Yale and Kellogg end with an Additional section [S66, S63, S68]. The first look goes to titles, employers, and dates [S52]. **No source tests top against bottom,** so this one is the candidate's call, and the owner's ruling puts the line on page one: at the bottom of page two a recruiter never reaches it. The line holds the posting's exact terms for search [S20, S24] and minor tools; the proof stays in the bullets (Skills, below). It costs the first role four lines of page one at the build's default type and margins, measured on the render: the header, the line, and the blank line before each. Screeners look longest at the first job [S113], so the Skills line stays to one rendered line, and a summary that has grown pays those lines back before this block does.
 - **A summary, short.** People and LLM graders read it; field matchers score only the skills, titles, dates, companies, and years they extract [S16]; the one outcome dataset found no reliable interview effect either way [S98]. It costs a few lines, so keep it, make it the pitch, and never let a claim live only there (`references/writing.md`, The summary).
 
-These five headers and no others: **Summary, Experience, Education, Certifications, Skills,** each on its own line. Parsers find sections by their headers: Textkernel flags a section with no header, a header not on its own line, and nonstandard headers [S44]; Greenhouse fails "resumes without clear sections" [S14]; RChilli says one section per topic [S95]; and the career centers ask for standard titles [S96]. No vendor publishes its list of header names, so the standard words are the low-risk choice. An invented header ("Where I've Made a Dent", "Key Accomplishments", "Methodology") risks the parser putting that content in the wrong place, and a person looks for the standard words. Read any header on the way in; write these on the way out. `build_resume.py` refuses anything else.
+These five headers and no others: **Summary, Skills, Experience, Education, Certifications,** each on its own line. Parsers find sections by their headers: Textkernel flags a section with no header, a header not on its own line, and nonstandard headers [S44]; Greenhouse fails "resumes without clear sections" [S14]; RChilli says one section per topic [S95]; and the career centers ask for standard titles [S96]. No vendor publishes its list of header names, so the standard words are the low-risk choice. An invented header ("Where I've Made a Dent", "Key Accomplishments", "Methodology") risks the parser putting that content in the wrong place, and a person looks for the standard words. Read any header on the way in; write these on the way out. `build_resume.py` refuses anything else.
 
 Move Certifications above Experience when the field gates on a license: nursing, trades, transportation, accounting, security clearance. Move Education above Experience only for students and graduates within about a year. Never reorder to hide something. (These moves are the skill's judgment; no source tests them.)
 
@@ -37,7 +37,7 @@ City, ST | (555) 555-0134 | name@example.com | linkedin.com/in/handle
 - One phone, one email the candidate reads. A personal email is the safe default.
 - LinkedIn as plain text. Workday did not fill the Websites field from it in the live tests; the post-upload review adds it by hand [L01, L02].
 - One contact line works. RChilli advises against contact details on one or two lines [S95], but Workday filled name, phone, email, and city from the one line [L01], and Lever's parser read every item on it [L04].
-- The **headline** is optional. It describes the work and the field in plain words. Never a job title the candidate does not hold, never a row of keywords. The posting's title language opens the summary instead.
+- The **headline** is optional. It describes the work and the field in plain words, as a descriptor and not a title: never a phrase put forward as a position the candidate did not hold, and never a row of keywords. The posting's title language opens the summary instead.
 
 ## Summary
 
@@ -67,7 +67,7 @@ The company-first order comes from the Workday tests. The bold title comes from 
 
 ### Titles
 
-- **The candidate's real title, everywhere it appears.** Never change a past title to match a posting. A title is copied from the record, word for word: never paraphrased, shortened, generalized, or inferred from the duties a bullet lists. This holds on the title line and in every other place a title reaches the page, the summary, a bullet, the headline, and the earlier-career line included (`references/writing.md`, The summary). The two changes below are the only ones a title takes, and each is the candidate's call, recorded.
+- **The candidate's real title, wherever a position is named.** Never change a past title to match a posting. A title is copied from the record, word for word: never paraphrased, shortened, generalized, or inferred from the duties a bullet lists. Every title in Experience is the record's, on the title line and in the earlier-career line alike. The summary and the headline describe the work instead, so a role phrase there is a descriptor, and only a phrase put forward as a position the candidate held ("as a warehouse lead") is read as a title (`references/writing.md`, The summary). The two changes below are the only ones a title takes, and each is the candidate's call, recorded.
 - **No comma and no parenthesis in a title.** Workday keeps only the text before either one [L01]. A title with a qualifier is written descriptor first, positional word after, with no punctuation and the same words: "Senior Analyst, Supply Chain" becomes "Supply Chain Senior Analyst"; "Nurse Manager, Cardiac ICU" becomes "Cardiac ICU Nurse Manager". This moves words that are already in the formal title. It adds none.
 - **A word the employer never used** (a discipline added to a generic title, such as "Brand Strategy Senior Associate" for a formal "Senior Associate") is the candidate's call. Name the risk when asking: a background check returns the formal title and may note the difference [S81, S83]. Reorders are low risk; an added word is medium risk unless handled (`references/readers.md`, The record check).
 - **Either way, the formal title goes into the forms.** In the post-upload review and on any background-check form, the candidate types the title exactly as held. The resume keeps the version the candidate approved.
@@ -116,7 +116,7 @@ License number and state where the field expects them (nursing, engineering, rea
 
 ## Skills
 
-Include it whenever the candidate has concrete tools, software, methods, or languages to list; leave it off when there is nothing concrete. One line under the Skills header, at the end, items separated by commas: tools, software, methods, and languages with a real level ("Spanish (professional working)"). `build_resume.py` refuses a second line. If the line ends on one or two words alone, reorder the items rather than dropping a true one.
+Include it whenever the candidate has concrete tools, software, methods, or languages to list; leave it off when there is nothing concrete. One line under the Skills header, which sits between the Summary and Experience, items separated by commas: tools, software, methods, and languages with a real level ("Spanish (professional working)"). `build_resume.py` refuses a second line. If the line ends on one or two words alone, reorder the items rather than dropping a true one.
 
 - **The proof lives in the bullets.** Every tool the posting requires, and the candidate used, goes inside the bullet where it was used (`references/writing.md`, Bullets). Two parsers (Textkernel, Affinda) date a skill from the job it sits in [S92, S94], Textkernel's advice is to show skills "in the context of work history" [S44], and in the skill's own test stand-in AI graders did not credit a tool that sat only in a list [L05].
 - **The line is for search and minor tools.** Recruiter search needs the exact term [S20, S24], field matchers pick up listed skills [S16], and HiredScore's talent search filters on skills [S101]. That is the line's job; it is never the proof.
@@ -168,15 +168,15 @@ Each has a home inside the five sections.
     {"kind": "contact", "text": "Toledo, OH | (419) 555-0134 | dana@example.com | linkedin.com/in/danareyes"},
     {"kind": "header", "text": "Summary"},
     {"kind": "para", "text": "Maintenance supervisor with 11 years ..."},
+    {"kind": "header", "text": "Skills"},
+    {"kind": "para", "text": "Fiix, Allen-Bradley PLCs, hydraulics"},
     {"kind": "header", "text": "Experience"},
     {"kind": "role", "company": "Brightline Tool", "city": "Toledo", "state": "OH",
      "title": "Maintenance Supervisor", "start": "Mar 2018", "end": "Present"},
     {"kind": "bullet", "text": "Maintained 22 CNC machines ..."},
     {"kind": "earlier", "text": "Earlier career: Line Operator at Maumee Molding in Maumee, OH, 2004 to 2010."},
     {"kind": "header", "text": "Education"},
-    {"kind": "para", "text": "AAS, Industrial Maintenance | Owens Community College | 2009"},
-    {"kind": "header", "text": "Skills"},
-    {"kind": "para", "text": "Fiix, Allen-Bradley PLCs, hydraulics"}
+    {"kind": "para", "text": "AAS, Industrial Maintenance | Owens Community College | 2009"}
   ]
 }
 ```
@@ -192,7 +192,7 @@ Block kinds: `name`, `headline`, `contact`, `header`, `para`, `role`, `bullet`, 
 - [ ] Every role: bold company line with city and state, bold title with no comma or parenthesis, `Mon YYYY` dates
 - [ ] Every role in the last 15 years has at least one bullet; older roles in one earlier-career line
 - [ ] Every required qualification that is true is proven in a role bullet (`references/tailoring.md`)
-- [ ] Required tools inside the bullets where they were used; Skills is one line at the end (absent only when there is nothing concrete)
+- [ ] Required tools inside the bullets where they were used; Skills is one line between the Summary and Experience (absent only when there is nothing concrete)
 - [ ] No Accomplishments or Highlights section; each achievement in its job
 - [ ] Education and certifications in full
 - [ ] One page under about 10 years, two full pages at 10 and up, never three

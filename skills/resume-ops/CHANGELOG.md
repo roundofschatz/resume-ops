@@ -2,6 +2,27 @@
 
 Every change to a rule bumps the version and adds a line here, the same day. A version number covers one state of the rules, never two.
 
+## 2.8.4 (2026-12-02)
+
+Found by running 2.8.3 against a real candidate's own files, which is where the title check met a record it could not read and a summary written the way people write summaries.
+
+**The record**
+- `record_roles` read one shape, `Title | dates`, and a record written as a pipe table with the dates in the first cell gave it nothing. It now reads a table row too, and takes the cell that reads as a job title, using the same test that settles a two-line entry (`_docx.looks_like_title`), so a date cell, a place cell, a company cell and an id cell are all passed over and no column position is assumed. A trailing aside comes off: "Communication Strategist (an internship)" is the title "Communication Strategist". Every cell that reads as a title is kept, because an extra one only widens what the page may say, where a missed one fails a true title.
+- When a record gives up no titles, the check used to fall back to the page's own roles in silence, so a record it could not read looked exactly like a resume with a bad title and every finding pointed at the wrong thing. `draft_review.py` now says which titles it read, and where it read them, before the first finding, and says in plain words when the record gave none and the page stood in instead.
+
+**The summary**
+- The owner's ruling: everything in the summary is a descriptor, and the exact titles live in Experience. "Brand and creative strategist with 16 years building brands from customer research" is honest for a Director of Creative Strategy, because it says what the work was. 2.8.3 failed that line, and the exemption it had, for the summary's opening phrase only, is gone.
+- Descriptor cannot be the whole rule, because the defect 2.8.3 fixed was in a summary. So a descriptor may say what the work was, and may not take the shape of a job title for a role the candidate did not hold. The line is a word: the moment one puts the phrase forward as a position ("as a warehouse lead", "moved up to receiving lead", "promoted to shift supervisor"), the record is its only source. Everywhere else in the summary and the headline, a role phrase is a description and passes.
+- In the summary every role word counts, whether or not a title of theirs ends on it, so "moved up to receiving lead" fails even for a candidate who never held a Lead role. In Experience only the record's own role nouns are read, so a bullet may still name someone else's job.
+- A role phrase behind a definite determiner names one particular person's job and is left alone: "reports to the site supervisor" is not a title claim.
+- Experience did not change. Every title there is the record's, on the title line and in the earlier-career line alike.
+
+**The page**
+- Skills moves to sit between the Summary and Experience. The guides put it at the end [S66, S63, S68], and **no source tests top against bottom**, so the placement is the candidate's call (SKILL.md, Rulings: Evidence first), and the owner's ruling is that a recruiter never reaches the bottom of page two. The cost is real and is written into the rule: four lines of page one at the build's default type and margins, measured on the render, where the first role used to sit. L05 does not move with it. A skill that appears only in the Skills list is still not credited, so every required tool still goes inside the bullet for the work it was used on.
+- `tests/test_parse_check.py` and `tests/test_build_resume.py` built their pages by counting blocks from the top, so the move broke three tests that were not about Skills at all. They now find the section they mean by its header.
+
+**Left alone, and why:** nothing was added to make a descriptor prove itself. The check reads a summary phrase only where a word claims a position, and a reader deciding whether "AI enablement leader" overstates a career is doing the judgment this skill leaves to the writer.
+
 ## 2.8.3 (2026-12-01)
 
 Found in the November 30 test runs: a build named a role the writer never held. The record ran warehouse associate, then Warehouse Lead, then Shift Supervisor at one employer, and the summary called the middle role a "receiving lead", read off that role's own bullet, "led a receiving team of 12". An invented title is a factual misstatement on a document the candidate sends, and it is the one claim the record check always reaches: a background check returns the formal title from the employer's payroll [S81, S83].

@@ -301,12 +301,14 @@ class Refuses(Base):
 
     def test_bullet_under_summary(self):
         bl = blocks()
-        bl.insert(index_of(bl, kind="header", text="Experience"),
+        bl.insert(index_of(bl, kind="header", text="Skills"),
                   {"kind": "bullet", "text": "Cut downtime from 14 hours to 4 per week."})
         self.refused(bl, "under Summary")
 
     def test_more_than_one_skills_line(self):
-        bl = blocks() + [{"kind": "para", "text": "Lockout tagout, root cause analysis"}]
+        bl = blocks()
+        bl.insert(index_of(bl, kind="header", text="Experience"),
+                  {"kind": "para", "text": "Lockout tagout, root cause analysis"})
         self.refused(bl, "Skills has 2 lines")
 
     def test_skills_line_inside_experience(self):

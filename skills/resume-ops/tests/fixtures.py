@@ -40,6 +40,8 @@ BLOCKS = [
              "Tool and cut unplanned downtime from 14 hours to 4 per week. The technician on "
              "the night shift knows the machine better than any manual, so training comes "
              "before new equipment."},
+    {"kind": "header", "text": "Skills"},
+    {"kind": "para", "text": "Fiix, Allen-Bradley PLCs, hydraulics"},
     {"kind": "header", "text": "Experience"},
     {"kind": "role", "company": "Brightline Tool", "city": "Toledo", "state": "OH",
      "title": "Maintenance Supervisor", "start": "Mar 2018", "end": "Present"},
@@ -56,8 +58,6 @@ BLOCKS = [
      "text": "Earlier career: Line Operator at Maumee Molding in Maumee, OH, 2004 to 2010."},
     {"kind": "header", "text": "Education"},
     {"kind": "para", "text": "AAS, Industrial Maintenance | Owens Community College | 2009"},
-    {"kind": "header", "text": "Skills"},
-    {"kind": "para", "text": "Fiix, Allen-Bradley PLCs, hydraulics"},
 ]
 
 W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
