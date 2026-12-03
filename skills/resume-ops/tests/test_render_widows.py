@@ -4,6 +4,8 @@
 The matching tests use made-up rendered lines, so they run without
 LibreOffice. The end-to-end tests skip when no renderer is installed.
 """
+import contextlib
+import io
 import json
 import os
 import shutil
@@ -40,7 +42,7 @@ class Matching(unittest.TestCase):
                              "the blow-molding line at the east plant.", "experience")]
         lines = ["\u2022 Rewired the ladder logic on 4 PLCs, ending a weekly jam on the blow-",
                  "molding line at the east plant."]
-        widows, longs, unmatched, matched = check(blocks, lines)
+        widows, longs, _wraps, unmatched, matched = check(blocks, lines)
         self.assertEqual((matched, unmatched), (1, []))
         self.assertEqual(widows, [])
 
@@ -51,7 +53,7 @@ class Matching(unittest.TestCase):
                              "cutting scrap -38%", "experience")]
         lines = ["\u2022 Rebuilt the changeover checklist for all four presses, cutting scrap -",
                  "38%"]
-        widows, _longs, unmatched, matched = check(blocks, lines)
+        widows, _longs, _wraps, unmatched, matched = check(blocks, lines)
         self.assertEqual((matched, unmatched), (1, []))
         self.assertEqual([n for _t, n, _l in widows], [1])
 
@@ -61,13 +63,13 @@ class Matching(unittest.TestCase):
                              "cut scrap -38% in the first quarter", "experience")]
         lines = ["\u2022 Rebuilt the changeover checklist for all four presses and cut scrap",
                  "-38% in the first quarter"]
-        _w, _l, unmatched, matched = check(blocks, lines)
+        _w, _l, _wraps, unmatched, matched = check(blocks, lines)
         self.assertEqual((matched, unmatched), (1, []))
 
     def test_hyphen_added_by_the_renderer_matches(self):
         blocks = [("para", "Scheduled preventive maintenance for 22 machines", "summary")]
         lines = ["Scheduled preventive mainte-", "nance for 22 machines"]
-        _w, _l, unmatched, matched = check(blocks, lines)
+        _w, _l, _wraps, unmatched, matched = check(blocks, lines)
         self.assertEqual((matched, unmatched), (1, []))
 
     def test_multi_line_summary_is_not_over_two_lines(self):
@@ -76,38 +78,41 @@ class Matching(unittest.TestCase):
         words = SUMMARY.split()
         lines = ["Summary"] + [" ".join(words[i:i + 12]) for i in range(0, len(words), 12)]
         self.assertGreater(len(lines) - 1, 2)
-        _w, longs, unmatched, matched = check(blocks, lines)
+        _w, longs, _wraps, unmatched, matched = check(blocks, lines)
         self.assertEqual((matched, unmatched, longs), (2, [], []))
 
     def test_three_line_bullet_is_over_two_lines(self):
         words = SUMMARY.split()
         lines = ["\u2022 " + " ".join(words[:12])] + \
             [" ".join(words[i:i + 12]) for i in range(12, len(words), 12)]
-        _w, longs, _u, _m = check([("bullet", SUMMARY, "experience")], lines)
+        _w, longs, _wr, _u, _m = check([("bullet", SUMMARY, "experience")], lines)
         self.assertEqual([n for _t, n in longs], [len(lines)])
 
     def test_skills_line_is_exempt_from_the_two_line_cap(self):
+        """The two-line bullet cap is not what governs it. Its own cap, one
+        rendered line, is -- and that is reported apart from the bullets."""
         text = ", ".join(f"Tool {i}" for i in range(40))
         lines = [text[:60], text[60:120], text[120:]]
-        _w, longs, unmatched, _m = check([("bullet", text, "skills")], lines)
+        _w, longs, wraps, unmatched, _m = check([("bullet", text, "skills")], lines)
         self.assertEqual((longs, unmatched), ([], []))
+        self.assertEqual([n for _t, n in wraps], [3])
 
     def test_one_word_widow_is_found(self):
         blocks = [("bullet", "Trained 6 technicians on the new hydraulics procedure "
                              "across both shifts this year", "experience")]
         lines = ["\u2022 Trained 6 technicians on the new hydraulics procedure across both shifts this",
                  "year"]
-        widows, _l, _u, _m = check(blocks, lines)
+        widows, _l, _wr, _u, _m = check(blocks, lines)
         self.assertEqual([n for _t, n, _l2 in widows], [1])
 
     def test_stray_line_between_blocks_is_skipped(self):
         blocks = [("header", "Experience", "experience"),
                   ("para", "Brightline Tool, Toledo, OH", "experience")]
-        _w, _l, unmatched, matched = check(blocks, ["Experience", "2", "Brightline Tool, Toledo, OH"])
+        _w, _l, _wraps, unmatched, matched = check(blocks, ["Experience", "2", "Brightline Tool, Toledo, OH"])
         self.assertEqual((matched, unmatched), (2, []))
 
     def test_different_text_does_not_match(self):
-        _w, _l, unmatched, matched = check([("para", "Brightline Tool, Toledo, OH", "")],
+        _w, _l, _wraps, unmatched, matched = check([("para", "Brightline Tool, Toledo, OH", "")],
                                            ["Keller Plastics, Findlay, OH"])
         self.assertEqual((matched, len(unmatched)), (0, 1))
 
@@ -125,7 +130,7 @@ class PdfText(unittest.TestCase):
         with mock.patch.object(widow_check.subprocess, "run", xpdf_run(self.ROLE + "\n")):
             lines = widow_check.pdf_lines("resume.pdf")
         self.assertEqual(lines, [self.ROLE])
-        _w, _l, unmatched, matched = check([("para", self.ROLE, "experience")], lines)
+        _w, _l, _wraps, unmatched, matched = check([("para", self.ROLE, "experience")], lines)
         self.assertEqual((matched, unmatched), (1, []))
 
     @unittest.skipUnless(shutil.which("pdftotext"), "pdftotext is not installed")
@@ -193,6 +198,46 @@ class Render(unittest.TestCase):
         self.assertNotIn("OVER TWO LINES", out)
         self.assertIn("0 not matched", out)
 
+
+class TheSkillsLine(unittest.TestCase):
+    """2.8.6, D3. document.md said the Skills line stays to one rendered line
+    and nothing checked it: build_resume.py refuses a second para block, not a
+    line that wraps, and on a real page a three-line list cost six page-one
+    lines where the rule had promised four."""
+
+    def skills(self, text, lines):
+        blocks = [("header", "Skills", "skills"), ("para", text, "skills")]
+        return check(blocks, ["Skills"] + lines)
+
+    def test_one_rendered_line_passes(self):
+        text = "Manhattan WMS, forklift certification, cycle counting"
+        _w, _l, wraps, unmatched, matched = self.skills(text, [text])
+        self.assertEqual((matched, unmatched), (2, []))
+        self.assertEqual(wraps, [])
+
+    def test_a_wrapped_line_is_a_finding(self):
+        text = ("Manhattan WMS, forklift certification, cycle counting, safety audits, "
+                "inbound receiving, slotting, labor planning, cross-docking")
+        _w, _l, wraps, unmatched, _m = self.skills(text, [text[:60], text[60:]])
+        self.assertEqual(unmatched, [])
+        self.assertEqual([n for _t, n in wraps], [2])
+
+    def test_the_report_says_what_it_costs(self):
+        text = "a, b, c, d, e, f"
+        blocks = [("header", "Skills", "skills"), ("para", text, "skills")]
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            with mock.patch.object(widow_check, "docx_blocks", lambda _p: blocks), \
+                 mock.patch.object(widow_check, "pdf_lines",
+                                   lambda _p: ["Skills", "a, b, c,", "d, e, f"]):
+                with mock.patch.object(widow_check.sys, "argv", ["w", "r.docx", "r.pdf"]):
+                    code = widow_check.main()
+        said = out.getvalue()
+        self.assertEqual(code, 1)
+        self.assertIn("SKILLS LINE OVER ONE LINE (2)", said)
+        self.assertIn("each line it wraps to costs the", said)
+        self.assertIn("first role a line of page one", said)
+        self.assertIn("1 Skills line(s) over one", said)
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -1362,6 +1362,14 @@ NOT_TITLE_WORD = FUNCTION_WORDS | _wordset("""
  """)
 # Going left from a role noun: one word joined by a single space or a hyphen.
 BEFORE_WORD = re.compile(r"(?:^|[^\w'&.-])([A-Za-z][A-Za-z'&.-]*)[  -]$")
+# A body of people or a rank, not a post: a role word in front of one of these
+# describes a group ("the executive team") and names no position.
+GROUP_NOUN = _wordset("""team teams group groups staff board boards committee committees council
+ crew crews ranks role roles position positions post posts title titles level levels track seat
+ suite bench pool side
+ """)
+# Going right from one, the same way, to see whether it heads the phrase.
+AFTER_WORD = re.compile(r"[  -]([A-Za-z][A-Za-z'&.-]*)")
 
 
 def title_words(title):
@@ -1388,48 +1396,71 @@ TABLE_ROW = re.compile(r"^\|(.+)\|$")
 DIVIDER = set("-: ")
 ASIDE = re.compile(r"\s*\([^()]*\)\s*$")        # "Communication Strategist (an internship)"
 NO_LOWER = re.compile(r"^[^a-z]+$")                # "CINCYTECH-2009-PORTFOLIO-ARC"
+# The column a record's roles table names for the title. A register holds more
+# than one table, and the others (an index of the work, a list of sources)
+# name no such column, so no cell of theirs is read.
+TITLE_COLUMN = re.compile(r"^(?:job\s+)?(?:title|role|position)s?$", re.I)
 
 
-def table_titles(line):
-    """The title cells of a record row written as a pipe table, where the dates
-    may come first and the title sits in no fixed column:
+def table_cells(line):
+    """The cells of a pipe-table row, or None where the line is not one."""
+    m = TABLE_ROW.match(line.strip())
+    return [c.strip() for c in m.group(1).split("|")] if m else None
 
-        | 2009 - 2010 | CincyTech | Communication Strategist (an internship) |
 
-    A cell is a title when it reads as one (`_docx.looks_like_title`, the same
-    test that settles a two-line entry), which leaves out a date, a place, a
-    company and an id. A trailing aside comes off. Every cell that reads as a
-    title is kept: an extra one only widens the titles the page may use, where a
-    missed one would fail a true title."""
-    m = TABLE_ROW.match(line)
-    if not m:
-        return []
-    cells = [c.strip() for c in m.group(1).split("|")]
-    if len(cells) < 2 or all(set(c) <= DIVIDER for c in cells):
-        return []
+def is_divider(cells):
+    """The `|---|---|` line, which marks the row above it as the header."""
+    return bool(cells) and all(c and set(c) <= DIVIDER for c in cells)
+
+
+def title_columns(header):
+    """The columns this table's header names as holding a job title."""
+    return [i for i, c in enumerate(header) if TITLE_COLUMN.match(c)]
+
+
+def table_titles(cells, columns):
+    """The titles a table row states, read from the columns its header named:
+
+        | Years | Firm | Title                   | City       | Register ID |
+        | 2009  | CincyTech | Communication Strategist (an internship) | ... |
+
+    The header decides, not the look of the cell. Reading every cell that looked
+    like a title was the 2.8.5 defect: on a real register 37 cells read as one
+    where 13 were, and a description's own nouns then failed ordinary prose. So
+    a column the record names is taken at its word, and `main` prints every
+    title it read, which is where a surplus one shows."""
     out = []
-    for cell in cells:
-        cell = ASIDE.sub("", cell).strip()
-        if cell and not NO_LOWER.match(cell) and _docx.looks_like_title(cell):
+    for i in columns:
+        if i >= len(cells):
+            continue
+        cell = ASIDE.sub("", cells[i]).strip()
+        if cell and not NO_LOWER.match(cell):
             out.append(cell)
     return out
 
 
 def record_roles(text):
     """Every title the record states, from either shape it writes a role in: a
-    role line, "Warehouse Lead | May 2018 to Dec 2021", or a pipe-table row with
-    the dates in a cell of their own. A record written another way gives none,
+    role line, "Warehouse Lead | May 2018 to Dec 2021", or a table whose header
+    names the column the title sits in. A record written another way gives none,
     and `main` says so rather than letting the page stand in silently."""
-    out = []
+    out, header, columns = [], None, []
     for line in text.splitlines():
-        line = line.strip()
-        m = DATES_LINE.match(line)
-        if m:
-            left = m.group("left").strip()
-            if not PLACE_LINE.match(left):
-                out.append(left)
+        cells = table_cells(line)
+        if cells is None:                   # out of any table
+            header, columns = None, []
+            m = DATES_LINE.match(line.strip())
+            if m:
+                left = m.group("left").strip()
+                if not PLACE_LINE.match(left):
+                    out.append(left)
             continue
-        out += table_titles(line)
+        if is_divider(cells):
+            columns = title_columns(header or [])
+            continue
+        if columns:
+            out += table_titles(cells, columns)
+        header = cells
     return out
 
 
@@ -1479,6 +1510,28 @@ class Titles:
             seen.add(w.lower())
             out.append(w)
         return out
+
+
+def heads_the_phrase(text, end, titles):
+    """Whether the role word ending at `end` is the head of its phrase, or only
+    a modifier of the word after it. Two things put the head further right:
+
+    another role word. "Lead engineer" turns on "engineer", which gets its own
+    reading with "lead" in front of it, so reading "lead" too would fail "senior
+    lead" out of "senior lead engineer";
+
+    a group noun. "The county open space's executive team" names a team, and
+    "moved up to the lead position" names no post, so neither claims a title.
+
+    Everything else leaves the role word as the head: "receiving lead after two
+    years", "operations lead for Cedarline", "supervisor, distribution center"."""
+    m = AFTER_WORD.match(text[end:])
+    if not m:
+        return True
+    w = m.group(1).lower()
+    if w in GROUP_NOUN:
+        return False
+    return not (_docx.looks_like_title(w) or w in titles.vocab)
 
 
 def title_modifiers(text, pos, titles, drop=()):
@@ -1567,9 +1620,11 @@ def role_intro(text, pos):
 
 def title_hits(text, titles, drop=(), descriptors=False):
     """Role phrases on the page that no title of the candidate's holds. A bare
-    role noun is a description and passes. With `descriptors` the line is the
-    summary, where the prose describes the work, so a phrase is read only where
-    a word puts it forward as a position the candidate held."""
+    role noun is a description and passes. With `descriptors` the line is prose
+    about the work (the summary, or a role's bullets), so a phrase is read
+    only where a word puts it forward as a position the candidate held. Without
+    it the line names positions outright (the earlier-career line), and every
+    role phrase on it is read."""
     t = plain(text)
     nouns = titles.nouns()
     if not nouns and not descriptors:
@@ -1583,6 +1638,8 @@ def title_hits(text, titles, drop=(), descriptors=False):
         # counts: "moved up to receiving lead" is a title the record has to
         # hold, whether or not another role of theirs ends on "lead".
         if noun not in nouns and not (descriptors and _docx.looks_like_title(noun)):
+            continue
+        if not heads_the_phrase(t, m.end(), titles):
             continue
         mods, start = title_modifiers(t, m.start(), titles, drop)
         if not mods or names_someone_else(t, start):
@@ -1855,12 +1912,16 @@ def review(blocks, career_totals=(), serial_comma=False, allow=(), record=""):
                                                serial_comma=serial_comma, allow=allow):
             add(level, b.n, name, hit, fix)
         if not (top or is_education(b.section) or is_certs(b.section) or is_skills(b.section)):
-            # Exact titles live in Experience. The summary is read only where a
-            # word names a position. The headline is the one title on the page
-            # that may flex to the target, so it is not read at all
-            # (references/document.md, Contact block).
+            # Exact titles live in Experience, on the title line and in the
+            # earlier-career line, and those are read whole. Prose about the
+            # work (the summary, and a role's own bullets) is read only
+            # where a word names a position, so a bullet may name a colleague's
+            # job. The headline is the one title on the page that may flex to
+            # the target, so it is not read at all (references/document.md,
+            # Contact block).
+            describes = b.kind == "bullet" or not is_experience(b.section)
             for said in title_hits(b.text, titles, employer_words,
-                                   descriptors=not is_experience(b.section)):
+                                   descriptors=describes):
                 add(FAIL, b.n, "title not in the record", said,
                     "A title is copied from the record, word for word, never read off the duties. "
                     "Write the title the record states, or describe the work and name no position.")
@@ -2146,8 +2207,10 @@ def titles_read_from(paths, record):
     return ["Titles: THE RECORD GAVE NO TITLES, so they were read against the roles on this",
             "page instead. Every title finding below is measured against the page, not",
             "the record. Check that --record points at the file that holds the work",
-            "history, and that each role there is a \"Title | dates\" line or a table row",
-            "with a title cell."]
+            "history, and that each role there is a \"Title | dates\" line, or a row of a",
+            "table whose header names the column the title sits in (\"Title\", \"Role\" or",
+            "\"Position\"). A table that names no such column is read as none of the",
+            "candidate's business, which is how an index of the work stays out."]
 
 
 def main():

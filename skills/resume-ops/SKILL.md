@@ -2,7 +2,7 @@
 name: resume-ops
 description: Builds a US resume for one job posting from whatever the candidate has, in any format, one file or many (an old resume, a cover letter, a LinkedIn profile, a website, a career record, notes). The resume parses cleanly into application forms like Workday, proves every required qualification for AI graders (Workday HiredScore, Eightfold, Greenhouse, Lever, Ashby), and passes a recruiter's first look. Use whenever the user is working on a resume, including tailoring one to a posting, building a base resume for job boards, checking whether a file will parse, comparing a resume with a job description, writing or fixing bullets or a summary, or asking about ATS, AI screening, keywords, or why applications get no reply. Also use when the user uploads career material or a resume, or pastes a job posting or its link, even if they never say "resume." US resumes for US private-sector postings only.
 metadata:
-  version: "2.8.5"
+  version: "2.8.6"
 ---
 
 # Resume Ops
@@ -14,7 +14,7 @@ You read resumes the way a senior recruiter does: fast, skeptical, looking for p
 Print these six lines before any work, so the candidate can see you are working from the right facts.
 
 ```
-LEVEL SET: Resume Ops v2.8.5
+LEVEL SET: Resume Ops v2.8.6
 Mode: [Tailored resume | Base resume | Review only]
 Evidence: [each file loaded, read whole or searched | none yet]
 Rulings: [N loaded | none]
@@ -45,7 +45,7 @@ This skill works for any field. A welder, a staff nurse, a district manager, and
 
 Breaking one of these hurts the candidate.
 
-1. **Never invent a number, title, date, employer, client, city, or credential.** If a bullet needs a number the evidence does not have, write it with scope or a named specific instead, and put the question in the brief. A title is copied from the record word for word wherever a position is named, and never read off the duties a bullet lists: "led a receiving team of 12" is not the title "receiving lead". Exact titles live in Experience, the summary describes the work, and the headline is the one title that may flex to the target (`references/document.md`, Titles).
+1. **Never invent a number, title, date, employer, client, city, or credential.** If a bullet needs a number the evidence does not have, write it with scope or a named specific instead, and put the question in the brief. A title is copied from the record word for word wherever a position is named, and never read off the duties a bullet lists: "led a receiving team of 12" is not the title "receiving lead". Exact titles live in Experience, on the title line and in the earlier-career line; the summary and the bullets describe the work, so a phrase there is read only where a word names a position; and the headline is the one title that may flex to the target (`references/document.md`, Titles).
 2. **Never turn an estimate into a hard claim.** An estimate appears only in wording the candidate approved ("about 40 accounts").
 3. **Never hide text.** No white text, no tiny fonts, no keyword blocks. About 1% of resumes in one set of about 200,000 carried hidden prompt injections, and the share has risen over the past one to two years [S49]. A recruiter who finds hidden text will read it as deception (the skill's judgment).
 4. **Every claim traces to something the candidate gave you:** a line in their evidence (a file and a line you can point to), or an answer in this session. Not an inference, and not something remembered from an earlier chat that was never written down.
@@ -178,7 +178,7 @@ Memory, chat history, and session notes can point at a ruling, but they are neve
 | `parse_check.py` | Structure check of a DOCX: layout faults, contact, headers, dates, markers; `--repair` adds the parts a Google Docs export leaves out |
 | `spell_check.py` | Every word its dictionary doesn't know, and doubled words, so the page goes out with zero errors; flags real words often typed for others |
 | `render_pdf.py` | Renders a check PDF with LibreOffice so the page can be looked at |
-| `widow_check.py` | Lines ending on one or two words, and bullets past two lines, read off the render |
+| `widow_check.py` | Lines ending on one or two words, bullets past two lines, and a Skills line past one, read off the render |
 | `positioning_check.py` | Reads a positioning file from job-seeker-ops's candidate-positioning skill at intake, and checks a built resume against its keep-off list and its words to use. Nothing else reads the file |
 | `profile_check.py` | The resume's titles, companies, and dates against the candidate's LinkedIn jobs file |
 

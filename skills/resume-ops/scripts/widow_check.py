@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """
 widow_check.py: flag any block whose last rendered line carries one or two
-words alone, and any experience or summary bullet running past two lines.
+words alone, any experience or summary bullet running past two lines, and a
+Skills line that wraps past one.
 
 A widow only exists after the text is laid out, so no check on extracted text
 can see one. This reads the rendered PDF and matches its lines back to the
@@ -36,6 +37,10 @@ WIDOW_MAX_WORDS = 2
 # references/writing.md: two lines per bullet is the maximum. Only the
 # render can count this.
 MAX_LINES = 2
+# references/document.md: the Skills line sits above Experience, so every line
+# it wraps to takes a line of page one from the first role. The rule is one
+# rendered line, and the render is the only place that shows whether it holds.
+SKILLS_MAX_LINES = 1
 # How far ahead to look for the start of a block, past a stray line.
 LOOKAHEAD = 12
 
@@ -111,9 +116,9 @@ def check(blocks, lines):
 
     blocks: (kind, text, section) as docx_blocks() returns.
     lines:  the rendered lines, in order.
-    Returns (widows, longs, unmatched, matched).
+    Returns (widows, longs, wraps, unmatched, matched).
     """
-    i, widows, longs, unmatched, matched = 0, [], [], [], 0
+    i, widows, longs, wraps, unmatched, matched = 0, [], [], [], [], 0
     for kind, text, section in blocks:
         used = None
         for start in range(i, min(i + LOOKAHEAD, len(lines))):
@@ -130,19 +135,21 @@ def check(blocks, lines):
         n = last_line_words(last)
         if used > 1 and n <= WIDOW_MAX_WORDS:
             widows.append((text, n, last))
-        # A skills line runs to whatever the list needs, and the summary is
-        # prose. The two-line cap governs bullets only.
+        # The two-line cap governs bullets only: the summary is prose, and the
+        # Skills line answers to a cap of its own, one line.
         exempt = _docx.is_skills_section(section) or kind != "bullet"
         if used > MAX_LINES and not exempt:
             longs.append((text, used))
-    return widows, longs, unmatched, matched
+        if kind != "header" and _docx.is_skills_section(section) and used > SKILLS_MAX_LINES:
+            wraps.append((text, used))
+    return widows, longs, wraps, unmatched, matched
 
 
 def main():
     if len(sys.argv) != 3:
         sys.exit(__doc__)
     blocks, lines = docx_blocks(sys.argv[1]), pdf_lines(sys.argv[2])
-    widows, longs, unmatched, matched = check(blocks, lines)
+    widows, longs, wraps, unmatched, matched = check(blocks, lines)
 
     for blk, n, last in widows:
         print(f"WIDOW ({n} word{'s' if n != 1 else ''}): ...{last.strip()[-60:]}")
@@ -154,6 +161,12 @@ def main():
         print(f"OVER TWO LINES ({n}): {blk[:70]}...")
     if longs:
         print("\nTwo lines is the most a bullet gets. Cut the setup and keep the result.")
+    for blk, n in wraps:
+        print(f"SKILLS LINE OVER ONE LINE ({n}): {blk[:70]}...")
+    if wraps:
+        print("\nThe Skills line sits above Experience, so each line it wraps to costs the")
+        print("first role a line of page one, where a screener looks longest. Cut it to the")
+        print("terms the posting asks for and the bullets prove, until it renders on one line.")
     for blk in unmatched:
         print(f"COULD NOT MATCH: \"{blk[:60]}...\"")
     if unmatched:
@@ -162,10 +175,11 @@ def main():
         print("parse_check.py on the .docx.")
 
     print(f"\n{matched} block(s) matched, {len(unmatched)} not matched, "
-          f"{len(widows)} widow(s), {len(longs)} bullet(s) over two lines.")
+          f"{len(widows)} widow(s), {len(longs)} bullet(s) over two lines, "
+          f"{len(wraps)} Skills line(s) over one.")
     if unmatched:
         return 2
-    return 1 if (widows or longs) else 0
+    return 1 if (widows or longs or wraps) else 0
 
 
 if __name__ == "__main__":

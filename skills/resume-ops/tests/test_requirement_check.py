@@ -388,5 +388,65 @@ class PostingShapes(unittest.TestCase):
         self.assertIn("Willingness to travel (25%)", out)
 
 
+CERT_RESUME = {"blocks": [
+    {"kind": "name", "text": "Marisol Vance"},
+    {"kind": "contact", "text": "Fresno, CA | 559-555-0148 | marisol@example.com"},
+    {"kind": "header", "text": "Summary"},
+    {"kind": "para", "text": "Operations supervisor who runs change management for new systems."},
+    {"kind": "header", "text": "Skills"},
+    {"kind": "para", "text": "Change management, Manhattan WMS, cycle counting"},
+    {"kind": "header", "text": "Experience"},
+    {"kind": "role", "title": "Shift Supervisor", "company": "Cedarline Freight",
+     "city": "Fresno", "state": "CA", "start": "Jan 2019", "end": "Present"},
+    {"kind": "bullet", "text": "Ran the change management plan for a new WMS across two shifts."},
+    {"kind": "header", "text": "Certifications"},
+    {"kind": "para", "text": "Forklift Operator, sit-down and reach truck, 2017"},
+]}
+
+
+class ACertification(unittest.TestCase):
+    """2.8.6, D5. A change-management certification scored LIKELY because the
+    words "change management" sat in a bullet and in the Skills line, while the
+    candidate holds no such credential. That marks a real gap as covered, and a
+    gap is meant to stay off the page and go in the brief."""
+
+    @classmethod
+    def setUpClass(cls):
+        d = Path(tempfile.mkdtemp())
+        f = d / "resume.json"
+        f.write_text(json.dumps(CERT_RESUME), encoding="utf-8")
+        cls.lines, cls.roles = rc.resume_lines(f)
+
+    def status(self, item):
+        return rc.check(item, self.lines, self.roles, TODAY)
+
+    def test_topic_words_do_not_prove_it(self):
+        status, _p, notes = self.status("Change management certification")
+        self.assertEqual(status, "NONE")
+        said = " ".join(notes)
+        self.assertIn("proven by the credential, not by the topic", said)
+        self.assertIn("gap", said)
+
+    def test_the_credential_itself_proves_it(self):
+        status, proof, _n = self.status("Forklift certification required")
+        self.assertEqual(status, "LIKELY")
+        self.assertEqual(proof[0][1], "certifications")
+
+    def test_nothing_on_the_page_says_so_at_all(self):
+        status, _p, notes = self.status("Lean Six Sigma Black Belt certification")
+        self.assertEqual(status, "NONE")
+        self.assertIn("Nothing on the page claims it", " ".join(notes))
+
+    def test_equivalent_experience_is_worth_writing(self):
+        status, proof, notes = self.status(
+            "Change management certification or equivalent experience")
+        self.assertEqual(status, "WEAK")
+        self.assertTrue(proof)
+        self.assertIn("credential itself is still not on the page", " ".join(notes))
+
+    def test_a_qualification_that_is_not_a_credential_is_untouched(self):
+        status, _p, _n = self.status("Experience running change management for a new system")
+        self.assertEqual(status, "LIKELY")
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

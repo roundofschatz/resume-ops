@@ -2,6 +2,24 @@
 
 Every change to a rule bumps the version and adds a line here, the same day. A version number covers one state of the rules, never two.
 
+## 2.8.6 (2026-12-02)
+
+Found by the first live build on 2.8.5, against a real capabilities register. One of these was a regression in a published release: passing `--record` at the file the reader was built for gave five hard FAILs, every one of them false, where the same page with no record gave none. The documented usage made the page worse than leaving it off.
+
+**The record**
+- **A register holds more than one table, and only one of them holds roles.** 2.8.4 took any cell that read like a job title, with no test of which table its row belonged to. On a real register that accepted 37 cells where 13 were titles: the index of the work has Description, Outcome and Sources columns, and a Windows file path and a GitHub URL got in alongside the prose. Their nouns then became role nouns the page was measured against: "idea", "workshop", "positioning", "product", "executive", so ordinary bullets failed for naming a "business idea" or a "turning workshop". The reader now finds the table's header row and reads only the column the header names: `Title`, `Role` or `Position`. A table that names no such column gives nothing, which is how an index of the work stays out. The header decides, not the look of the cell, so a one-word title with no role word in it ("Owner") is read where the old word-list test dropped it. The report still prints every title it read, which is where a surplus one shows, and the message for a record it could not read now says what shape to write.
+- What worked in 2.8.4 still works: all 13 roles rows were read, the silent fallback never fired, and "Communication Strategist (an internship)" matched.
+
+**The page**
+- **A bullet describes the work, the same as the summary.** The rule since 2.8.4 is that a role phrase is read only where a word puts it forward as a position, and the gate reached the summary and not the bullets. So one sentence passed in the summary and failed as a bullet. Prose about the work is now read the same way wherever it sits, which is what lets a bullet name a colleague's job ("partnered with the brand director", "briefed the plant manager") without claiming it. The title line and the earlier-career line are not prose about the work: they name positions outright, and both are still read whole against the record.
+- **A role word in front of a noun modifies it and claims nothing.** "The county open space's executive team" names a team, so the head of the phrase is "team". The same for a group noun or a rank: "moved up to the lead position" names no post. And a role word in front of another role word is read with it, never on its own, or "senior lead engineer" would fail as "senior lead".
+- **The Skills line's one rendered line is now checked.** The rule said one line and nothing enforced it: `build_resume.py` refuses a second para block, not a line that wraps. On a real page a Skills line wrapped to three, so the block cost six lines of page one where the rule had promised four. `widow_check.py` fails it now, and the cost in `references/document.md` is stated the way it behaves: four lines held to one rendered line, and another for every line it wraps to.
+
+**The other checks**
+- **A certification is proven by the credential, never by the topic.** A change-management certification scored LIKELY because "change management" sat in a bullet and in the Skills line, while the candidate's record said plainly that no such credential exists. The header already said the status is a word-overlap guess, but a credential is the one requirement where a topic match does active harm: it marks a real gap as covered, and a gap is meant to stay off the page and go in the brief. `requirement_check.py` now reads a certification against Certifications and Education only, and says so in the note. Where the posting accepts equivalent experience and the work is on the page, it says WEAK and that the credential itself is still missing.
+- `build_resume.py`'s own source-format example still put Skills after Education, so the first thing a reader of that file copied was the pre-2.8.4 order.
+- The headline rule forbids claiming a level the candidate has not reached, and then offered "AI Enablement Leader" as its example of a good headline, which claims exactly that for anyone who has not led. The example now teaches the rule instead of breaking it: "AI Enablement Strategist" is honest for someone whose titles run to strategist, and "AI Enablement Leader" is not, for that same person.
+
 ## 2.8.5 (2026-12-02)
 
 Two rules from 2.8.4 were wrong, both caught by the owner reading them the same day.

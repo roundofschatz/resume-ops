@@ -17,7 +17,9 @@ The status is a word-overlap guess, not a grade:
           graders may not credit
   NONE    no line shares enough of them
 Years items are checked against the role dates. Degree items are checked
-against Education.
+against Education. A certification is checked against Certifications and
+Education only: the topic words in a bullet are the work, not the card, and
+crediting them marks a real gap as covered.
 
 Evidence is anything the candidate gave: career notes, a career record, an
 old resume, a cover letter, a LinkedIn profile, website text. With --evidence,
@@ -64,6 +66,16 @@ PREF_MARK = re.compile(r"\b(?:strongly\s+)?preferred\b|\b(?:is|are)\s+a\s+(?:big
 YEARS = re.compile(r"(\d+)\s*(?:\+|plus)?\s*(?:(?:-|\u2013|to)\s*\d+\s*)?\+?\s*(?:years?|yrs?)\b", re.I)
 DEGREE = re.compile(r"\b(?:bachelor'?s?|master'?s?|mba|ph\.?d|doctorate|doctoral|"
                     r"associate'?s?\s+degree|degree)\b", re.I)
+# A credential the candidate either holds or does not. Topic words never prove
+# one: the words "change management" in a bullet are the work, not the card.
+CERT_ITEM = re.compile(r"\b(?:certific\w*|certified|credential(?:ed|s)?|licen[sc]ure|"
+                       r"licen[sc]ed|licen[sc]es?|accredit\w*|chartered|board[- ]certified)\b",
+                       re.I)
+# Dropped before the topic is compared, or every certification line would match
+# every certification requirement.
+CERT_WORD = re.compile(r"\b(?:certific\w*|certified|credential(?:ed|s)?|licen[sc]\w*|"
+                       r"accredit\w*|chartered|board|current|active|valid|hold|holds|holding|"
+                       r"must|required|preferred|equivalent)\b", re.I)
 LEADER_ITEM = re.compile(r"\b(?:lead(?:ing|ership)?|manag(?:e|ing|ement)|supervis\w*|"
                          r"direct\s+reports|people\s+leader)\b", re.I)
 LEADER_TITLE = re.compile(r"\b(?:director|manager|head|lead|supervisor|chief|vp|vice\s+president|"
@@ -340,6 +352,45 @@ def degree_status(item, lines):
     return "NONE", [], ["No degree found in Education."]
 
 
+def cert_status(item, lines):
+    """A certification is proven by the credential, never by the topic.
+
+    A change-management certification scored LIKELY through 2.8.5 because
+    "change management" sat in a bullet and in the Skills line, while the
+    record said plainly that the candidate holds no such credential. That marks
+    a real gap as covered, and a gap belongs off the page and in the brief, so
+    the one requirement where a word match is actively harmful gets its own
+    reading: only a line under Certifications or Education can prove it."""
+    topic = content_stems(CERT_WORD.sub(" ", item))
+    held = [(t, w) for t, w, kind, _r in lines if kind in ("certs", "education")]
+    best = None
+    for t, w in held:
+        n = len(topic & content_stems(t))
+        if best is None or n > best[0]:
+            best = (n, t, w)
+    need = need_for(len(topic))
+    if best and best[0] >= need:
+        return "LIKELY", [(best[1], best[2])], []
+
+    notes = ["A certification is proven by the credential, not by the topic: a bullet about "
+             "the work does not stand in for the card."]
+    elsewhere = [(t, w) for t, w, kind, _r in lines
+                 if kind in ("bullet", "summary", "skills", "headline")
+                 and len(topic & content_stems(t)) >= need]
+    if elsewhere and re.search(r"\bequivalent\b", item, re.I):
+        notes.append("The posting accepts equivalent experience, so the work below is worth "
+                     "writing. The credential itself is still not on the page.")
+        return "WEAK", elsewhere[:2], notes
+    if elsewhere:
+        notes.append("The work is on the page and the credential is not. If the candidate holds "
+                     "it, add it under Certifications as it reads on the card. If not, it is a "
+                     "gap: leave it off the page and put it in the brief.")
+    else:
+        notes.append("Nothing on the page claims it. If the candidate holds it, add it under "
+                     "Certifications; if not, it is a gap for the brief.")
+    return "NONE", elsewhere[:2], notes
+
+
 # ---------------------------------------------------------------- matching --
 
 def check(item, lines, roles, today):
@@ -365,6 +416,8 @@ def check(item, lines, roles, today):
     if m:
         ystatus, ynotes = years_status(item, int(m.group(1)), roles, lines, today)
         status, notes = ystatus, ynotes + notes
+    elif CERT_ITEM.search(item):
+        status, proof, notes = cert_status(item, lines)
     elif DEGREE.search(item):
         status, proof, notes = degree_status(item, lines)
     return status, proof, notes

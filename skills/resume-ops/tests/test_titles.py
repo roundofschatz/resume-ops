@@ -253,12 +253,6 @@ class ReadingTheRecord(unittest.TestCase):
         self.assertEqual(dr.record_roles(TABLE_RECORD),
                          ["Communication Strategist", "Director of Creative Strategy"])
 
-    def test_a_table_row_with_no_title_gives_none(self):
-        for row in ("| 2009 - 2010 | CincyTech | Cincinnati | CT-2009-ARC |",
-                    "|---|---|---|",
-                    "| Dates | Firm | Place |"):
-            self.assertEqual(dr.table_titles(row), [], row)
-
     def test_a_title_turns_on_its_noun(self):
         for title, noun in (("Warehouse Lead", "lead"),
                             ("Shift Supervisor, Distribution Center", "supervisor"),
@@ -386,6 +380,184 @@ class SkillsSitsUnderTheSummary(unittest.TestCase):
     def test_the_fixture_page_is_in_that_order(self):
         heads = [b["text"] for b in BLOCKS if b["kind"] == "header"]
         self.assertEqual(heads, ["Summary", "Skills", "Experience", "Education"])
+
+
+# A real register holds more than one table. The roles table names the column
+# the title sits in; the index of the work names none, and 2.8.5 read both --
+# 37 cells where 13 were titles, and the descriptions' own nouns then failed
+# ordinary bullet prose with 5 hard FAILs.
+REGISTER = """# Capabilities register
+
+## Roles
+
+| Years | Firm | Title | City | Register ID |
+| --- | --- | --- | --- | --- |
+| 2009 - 2010 | CincyTech | Communication Strategist (an internship) | Cincinnati, OH | CT-2009-ARC |
+| 2014 - 2021 | Alterra | Director of Creative Strategy | Chicago, IL | ALT-2014-ARC |
+
+## Index of work
+
+| ID | Name | Client | Firm | Year | Description | Outcome | Sources |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| ALT-2019-WC | Wearcast launch | Wearcast | Alterra | 2019 | Built the business idea into a product and ran a turning workshop with the county open space's executive team | Brand positioning landed | C:\\work\\wearcast\\brief.docx |
+| ALT-2020-OS | Open space rebrand | County Open Space | Alterra | 2020 | Ran the brand positioning work and briefed the county open space's executive team | Report filed | https://github.com/example/notes |
+"""
+
+# The ordinary prose 2.8.5 failed, with the junk title nouns it had invented
+# ("idea", "workshop", "positioning", "product", "executive").
+PROSE = [
+    "Built a founder's idea into a product people paid for.",
+    "Ran a quarterly workshop for 30 people in two cities.",
+    "Rebuilt the launch positioning on 40 customer interviews.",
+    "Shipped Wearcast's product page and cut bounce from 71% to 38%.",
+    "Ran workshops with the county open space's executive team.",
+]
+
+
+def register_page(bullets=PROSE):
+    blocks = [("para", "Tamsin Okonkwo"),
+              ("para", "Chicago, IL | (312) 555-0170 | tamsin@example.com"),
+              ("header", "Summary"),
+              ("para", "Brand and creative strategist with 16 years building brands from customer research."),
+              ("header", "Experience"),
+              dr.role_block("Director of Creative Strategy", "Alterra", "Chicago", "IL",
+                            "Jan 2014", "Dec 2021")]
+    return blocks + [("bullet", b) for b in bullets]
+
+
+class TheRecordHasMoreThanOneTable(unittest.TestCase):
+    """2.8.6, D1. Passing --record at the register the reader was built for gave
+    5 hard FAILs on ordinary prose, where the same page with no record gave
+    none, so the documented usage made the page worse than leaving it off."""
+
+    def test_only_the_roles_table_gives_titles(self):
+        self.assertEqual(dr.record_roles(REGISTER),
+                         ["Communication Strategist", "Director of Creative Strategy"])
+
+    def test_the_prose_a_description_cell_used_to_fail_passes(self):
+        self.assertFalse(titles_flagged(register_page(), record=REGISTER))
+
+    def test_the_record_is_no_worse_than_no_record(self):
+        """The point of the defect: --record has to help, or at least not hurt."""
+        self.assertEqual(titles_flagged(register_page(), record=REGISTER),
+                         titles_flagged(register_page(), record=""))
+
+    def test_a_table_that_names_no_title_column_gives_none(self):
+        self.assertEqual(dr.record_roles("""| ID | Name | Client | Year |
+| --- | --- | --- | --- |
+| A-1 | Wearcast launch | Wearcast | 2019 |
+"""), [])
+
+    def test_the_header_decides_which_cell_not_the_look_of_it(self):
+        """A date, a place and an id sit in columns of their own, so none of
+        them is read, and a title with no role word in it still is."""
+        self.assertEqual(dr.record_roles("""| Dates | Firm | Position | Place | Reference |
+|---|---|---|---|---|
+| 2009 - 2010 | Harlow Mill | Owner | Dayton | HM-2009 |
+"""), ["Owner"])
+
+    def test_a_row_outside_a_table_with_a_title_column_is_not_read(self):
+        for row in ("| 2009 - 2010 | CincyTech | Cincinnati | CT-2009-ARC |",
+                    "|---|---|---|",
+                    "| Dates | Firm | Place |"):
+            self.assertEqual(dr.record_roles(row), [], row)
+
+    def test_the_fallback_message_says_what_shape_to_write(self):
+        said = " ".join(dr.titles_read_from(["register.md"], "no roles here"))
+        self.assertIn("THE RECORD GAVE NO TITLES", said)
+        self.assertIn("names the column the title sits in", said)
+
+
+class ABulletDescribesTheWork(unittest.TestCase):
+    """2.8.6, D2. The verb gate reached the summary and not the bullets, so one
+    sentence passed in the summary and failed as a bullet."""
+
+    SAID = ("Managed Wearcast's product build end to end, and ran workshops with the county "
+            "open space's executive team.")
+
+    def test_the_same_sentence_reads_the_same_in_both_places(self):
+        t = dr.Titles([], RECORD)
+        self.assertEqual(dr.title_hits(self.SAID, t, descriptors=True), [])
+        self.assertFalse(titles_flagged(page(self.SAID)))
+        blocks = page()
+        blocks.append(("bullet", self.SAID))
+        self.assertFalse(titles_flagged(blocks))
+
+    def test_a_bullet_may_name_a_colleague(self):
+        for said in ("Partnered with the brand director to launch the rebrand.",
+                     "Briefed the plant manager on the week's volume.",
+                     "Trained the incoming warehouse lead over six weeks."):
+            blocks = page()
+            blocks.append(("bullet", said))
+            self.assertFalse(titles_flagged(blocks), said)
+
+    def test_a_bullet_that_claims_a_position_still_fails(self):
+        blocks = page()
+        blocks.append(("bullet", "Promoted to receiving lead in 2019 and kept the putaway plan."))
+        self.assertEqual(titles_flagged(blocks),
+                         [("title not in the record", "receiving lead")])
+
+    def test_the_earlier_career_line_is_still_read_whole(self):
+        """It names positions outright, so it needs no intro word."""
+        t = dr.Titles([], RECORD)
+        self.assertEqual(
+            dr.title_hits("Earlier career: Receiving Lead at Cedarline Freight, 2014 to 2016.", t),
+            ["receiving lead"])
+
+
+class ARoleWordInFrontOfANoun(unittest.TestCase):
+    """2.8.6, D2. "the county open space's executive team" names a team, so the
+    head of the phrase is "team" and no title is claimed."""
+
+    def test_a_group_noun_takes_the_head(self):
+        t = dr.Titles([], RECORD)
+        for said in ("Ran workshops with the executive team every quarter.",
+                     "Moved up to the lead position in 2019.",
+                     "Sat on the supervisor board for two years."):
+            self.assertFalse(dr.title_hits(said, t, descriptors=True), said)
+
+    def test_a_role_word_in_front_of_another_is_read_with_it(self):
+        """Not on its own, or "senior lead engineer" would fail as "senior
+        lead"."""
+        t = dr.Titles([], RECORD)
+        self.assertEqual(dr.title_hits("Hired as a senior lead engineer in 2019.", t,
+                                       descriptors=True), ["senior lead engineer"])
+
+    def test_the_head_is_still_the_head_where_nothing_follows_it(self):
+        t = dr.Titles([], RECORD)
+        for said in ("Moved up to receiving lead after two years.",
+                     "Worked as the operations lead for Cedarline Freight.",
+                     "Hired as a receiving lead, second shift, in 2019."):
+            self.assertTrue(dr.title_hits(said, t, descriptors=True), said)
+
+
+class TheHeadlineExampleKeepsItsOwnRule(unittest.TestCase):
+    """2.8.6, D6. The rule forbids claiming a level the candidate has not
+    reached, and the example claimed one."""
+
+    def test_the_example_does_not_break_the_sentence_it_illustrates(self):
+        body = (ROOT / "references" / "document.md").read_text(encoding="utf-8")
+        head = [ln for ln in body.splitlines() if "**headline** is optional" in ln][0]
+        self.assertIn("claim a level or a scope the candidate has not reached", head)
+        self.assertIn("AI Enablement Strategist", head)
+        self.assertNotIn('today ("AI Enablement Leader")', head)
+
+
+class TheSkillsLineStaysToOneRenderedLine(unittest.TestCase):
+    """2.8.6, D3. The cost was stated as a flat four lines. On a real page it
+    was six, because that candidate's Skills line wrapped to three."""
+
+    def test_the_cost_depends_on_the_render(self):
+        body = (ROOT / "references" / "document.md").read_text(encoding="utf-8")
+        self.assertIn("the Skills line stays to one rendered line", body)
+        self.assertIn("Every line it wraps to costs another", body)
+        self.assertIn("a three-line Skills list took six", body)
+
+    def test_a_check_enforces_it(self):
+        body = (ROOT / "references" / "document.md").read_text(encoding="utf-8")
+        self.assertIn("`widow_check.py` fails it when the render wraps it", body)
+        self.assertIn("SKILLS_MAX_LINES",
+                      (SCRIPTS / "widow_check.py").read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

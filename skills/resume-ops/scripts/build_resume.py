@@ -26,15 +26,15 @@ Source format: a list of blocks in document order.
         {"kind": "contact",  "text": "Dayton, OH | (937) 555-0188 | jordan@example.com"},
         {"kind": "header",   "text": "Summary"},
         {"kind": "para",     "text": "Logistics manager with 9 years ..."},
+        {"kind": "header",   "text": "Skills"},
+        {"kind": "para",     "text": "SAP EWM, Excel, forklift certification"},
         {"kind": "header",   "text": "Experience"},
         {"kind": "role", "company": "Northgate Supply", "city": "Dayton", "state": "OH",
          "title": "Logistics Manager", "start": "Apr 2019", "end": "Present"},
         {"kind": "bullet",   "text": "Cut dock-to-stock time from 3 days to 1 ..."},
         {"kind": "earlier",  "text": "Earlier career: Dispatcher at Tri-County Freight in Xenia, OH, 2006 to 2010."},
         {"kind": "header",   "text": "Education"},
-        {"kind": "para",     "text": "BS, Supply Chain Management | Wright State University | 2006"},
-        {"kind": "header",   "text": "Skills"},
-        {"kind": "para",     "text": "SAP EWM, Excel, forklift certification"}
+        {"kind": "para",     "text": "BS, Supply Chain Management | Wright State University | 2006"}
       ]
     }
 

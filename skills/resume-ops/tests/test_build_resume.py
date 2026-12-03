@@ -11,7 +11,7 @@ from xml.etree import ElementTree as ET
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from fixtures import SCRIPTS, run, BLOCKS  # noqa: E402
+from fixtures import ROOT, SCRIPTS, run, BLOCKS  # noqa: E402
 sys.path.insert(0, str(SCRIPTS))
 import build_resume  # noqa: E402
 import _docx  # noqa: E402
@@ -404,6 +404,22 @@ class KeepTitlePunctuation(unittest.TestCase):
                         "--keep-title-punctuation")
         self.assertEqual(code, 0, out)
 
+
+class TheWorkedExample(unittest.TestCase):
+    """2.8.6, D4. The source-format example in the docstring still put Skills
+    after Education, so the first thing a reader of that file copied was the
+    pre-2.8.4 order."""
+
+    def test_the_docstring_example_is_in_the_documented_order(self):
+        doc = build_resume.__doc__
+        heads = re.findall(r'"kind": "header",\s*"text": "(\w+)"', doc)
+        self.assertEqual(heads, ["Summary", "Skills", "Experience", "Education"])
+
+    def test_it_agrees_with_the_rule_it_builds_to(self):
+        body = (ROOT / "references" / "document.md").read_text(encoding="utf-8")
+        order = re.findall(r"^\d+\. (\w+)", body, re.M)[:6]
+        self.assertEqual(order, ["Contact", "Summary", "Skills", "Experience",
+                                 "Education", "Certifications"])
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
